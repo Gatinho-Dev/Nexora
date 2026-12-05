@@ -9,6 +9,7 @@ import {
   Hash,
   Headphones,
   Menu,
+  MonitorDown,
   Radio,
   ShieldCheck,
   Terminal,
@@ -191,6 +192,15 @@ export default function Landing() {
               <i />
               Nexora Live
             </Link>
+            <a
+              href="https://github.com/Gatinho-Dev/Nexora/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Baixar Nexora Desktop no GitHub (abre em nova aba)"
+            >
+              <MonitorDown size={16} aria-hidden="true" />
+              Baixar Desktop
+            </a>
           </nav>
           <div className="nx-nav-end">
             <Link className="nx-login" to={user ? "/channels/@me" : "/login"}>
