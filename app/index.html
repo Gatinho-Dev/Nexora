@@ -14,6 +14,20 @@
       } catch (e) {}
     </script>
     <meta charset="UTF-8" />
+    <style>
+      .nexora-startup {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1rem;
+        font: 500 0.875rem/1.4 system-ui, sans-serif;
+        background: #f8fafc;
+        color: #333846;
+      }
+      .dark .nexora-startup { background: #1c1e26; color: #d5d9e4; }
+    </style>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#5865F2" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -83,7 +97,6 @@
   </head>
   <body
     class="bg-background text-foreground antialiased selection:bg-[#5865F2]/30 selection:text-white"
-    style="background: #313338; color: #f2f3f5"
   >
     <!--
       Conteúdo público para crawlers: a Nexora é uma SPA, então o HTML
@@ -106,31 +119,9 @@
       </ul>
     </noscript>
     <div id="root" style="height: 100dvh">
-      <div
-        class="min-h-[100dvh] flex flex-col items-center justify-center bg-background text-foreground select-none"
-        style="height: 100%"
-        aria-busy="true"
-      >
-        <img
-          class="animate-pulse"
-          src="/icon.svg"
-          alt="Nexora"
-          width="56"
-          height="56"
-          style="width: 56px; height: 56px; margin-bottom: 16px"
-        />
-        <p class="text-[#B5BAC1] text-sm" role="status">Carregando Nexora...</p>
-        <style>
-          @keyframes pulse {
-            0%,
-            100% {
-              opacity: 1;
-            }
-            50% {
-              opacity: 0.5;
-            }
-          }
-        </style>
+      <div class="nexora-startup" role="status">
+        <img src="/icon.svg" alt="" width="48" height="48" />
+        Carregando Nexora…
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

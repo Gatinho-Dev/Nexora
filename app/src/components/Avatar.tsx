@@ -12,6 +12,7 @@ type Props = {
   size?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
   showStatus?: boolean;
   statusOverride?: string;
+  initialStatus?: string;
   className?: string;
   /**
    * Discord-style status dots carry a solid border that must match the
@@ -63,6 +64,7 @@ export function Avatar({
   size = "md",
   showStatus = false,
   statusOverride,
+  initialStatus,
   className,
   statusBorderColor,
 }: Props) {
@@ -72,51 +74,38 @@ export function Avatar({
   const liveStatus = useAppStore(s =>
     userId ? s.presence[userId] : undefined
   );
-  const status = statusOverride ?? liveStatus;
+  const status = statusOverride ?? liveStatus ?? initialStatus;
   const initial = (name ?? "?").trim().charAt(0).toUpperCase() || "?";
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgError, setImgError] = useState(false);
-
-  const hasSrc = Boolean(src);
-  const loading = hasSrc && !imgLoaded && !imgError;
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const fallbackColor = userId ? getAvatarColor(userId) : "bg-secondary";
 
   return (
     <div className={cn("relative shrink-0", className)}>
       <div
         className={cn(
-          "rounded-full overflow-hidden flex items-center justify-center bg-secondary font-semibold select-none",
+          "relative flex items-center justify-center overflow-hidden rounded-full font-semibold select-none",
+          fallbackColor,
           sizes[size]
         )}
       >
-        {loading && (
-          <div
-            className={cn(
-              "absolute inset-0 flex items-center justify-center transition-opacity duration-200",
-              fallbackColor
-            )}
-          >
-            <span className="text-white/90">{initial}</span>
-          </div>
-        )}
+        <span className="text-white/90" aria-hidden={!!src}>
+          {initial}
+        </span>
         {src && (
           <img
+            key={src}
             src={src}
             alt={name ?? "avatar"}
             loading="lazy"
             decoding="async"
             className={cn(
-              "h-full w-full object-cover transition-opacity duration-200",
-              imgLoaded ? "opacity-100" : "opacity-0"
+              "absolute inset-0 h-full w-full object-cover motion-safe:transition-opacity",
+              loadedSrc === src ? "opacity-100" : "opacity-0"
             )}
-            onLoad={() => setImgLoaded(true)}
-            onError={() => {
-              setImgError(true);
-              setImgLoaded(true);
-            }}
+            onLoad={() => setLoadedSrc(src)}
+            onError={() => setLoadedSrc(null)}
           />
         )}
-        {!src && <span className="text-white/90">{initial}</span>}
       </div>
       {showStatus && (
         <span

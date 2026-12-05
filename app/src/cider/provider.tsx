@@ -11,7 +11,7 @@
  *    inclusive para o que aparece fora de `/cider`.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 
 import { createCiderEngine, type CiderEngine, type PlayerSnapshot } from "./engine";
@@ -23,6 +23,10 @@ import { extractPalette } from "./color";
 import { recordPlay } from "./play";
 import { applyAccentFromCover } from "./settings/apply";
 import { useCiderAppearanceSync, useCiderSettings } from "./settings/store";
+
+const MiniBar = lazy(() =>
+  import("./CiderMiniBar").then(module => ({ default: module.CiderMiniBar }))
+);
 
 const EMPTY: PlayerSnapshot = {
   phase: "idle",
@@ -128,6 +132,11 @@ export function CiderProvider({ children }: { children: ReactNode }) {
         * mini-player segue o anfitrião do mesmo jeito que o player da página.
         */}
       <CiderListenBridge />
+      {state.track && !onCiderRoute && (
+        <Suspense fallback={null}>
+          <MiniBar />
+        </Suspense>
+      )}
       {children}
     </CiderContext.Provider>
   );

@@ -1,7 +1,6 @@
-import { lazy, Suspense, type ReactNode } from "react";
-import { Routes, Route, useParams } from "react-router";
-import { NexoraOrb } from "@/components/effects/NexoraOrb";
-import { CiderProvider } from "@/cider/provider";
+import { lazy, Suspense, useState, type ReactNode } from "react";
+import { Routes, Route, useLocation, useParams } from "react-router";
+import { hasStoredListenSession } from "@/cider/sessionKey";
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Login = lazy(() => import("./pages/Login"));
@@ -16,8 +15,8 @@ const CliPage = lazy(() => import("./pages/CliPage"));
 const CliReleasesPage = lazy(() => import("./pages/CliReleasesPage"));
 // Player do Cider: rota de tela cheia, fora do AppLayout, como o /cli.
 const CiderPage = lazy(() => import("./pages/CiderPage"));
-const CiderMiniBar = lazy(() =>
-  import("@/cider/CiderMiniBar").then(module => ({ default: module.CiderMiniBar }))
+const CiderProvider = lazy(() =>
+  import("@/cider/provider").then(module => ({ default: module.CiderProvider }))
 );
 const NotFound = lazy(() => import("./pages/NotFound"));
 const AppLayout = lazy(() =>
@@ -86,7 +85,7 @@ function PageLoader() {
       className="flex min-h-[100dvh] items-center justify-center bg-chat"
       aria-busy="true"
     >
-      <NexoraOrb state="connecting" size={64} label="Carregando" />
+      <img src="/icon.svg" width={48} height={48} alt="" />
       <span className="sr-only" role="status">
         Carregando...
       </span>
@@ -107,19 +106,26 @@ function Deferred({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
 }
 
-/**
- * Raiz das rotas.
- *
- * O `CiderProvider` fica **aqui**, acima do `<Routes>`, e não dentro de
- * `/cider`: o `<iframe>` do YouTube precisa continuar tocando quando o usuário
- * sai do player para o Nexora, e trocar de rota desmontaria o player junto.
- * O `CiderMiniBar` é a janela para o mesmo motor — ele só aparece fora de
- * `/cider` e não cria um segundo player.
- */
+// Uma sessão de escuta continua montada durante a navegação, inclusive ao
+// sair do player. Páginas públicas só precisam do motor ao retomar uma sessão.
+function PlaybackBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const [active, setActive] = useState(hasStoredListenSession);
+  if (!active && /^\/(cider|channels|explore|nexora-admin)(?:\/|$)/i.test(pathname)) {
+    setActive(true);
+  }
+
+  if (!active) return children;
+  return (
+    <Deferred>
+      <CiderProvider>{children}</CiderProvider>
+    </Deferred>
+  );
+}
+
 export default function App() {
   return (
-    <CiderProvider>
-      <CiderMiniBar />
+    <PlaybackBoundary>
       <Routes>
       <Route
         path="/"
@@ -383,6 +389,6 @@ export default function App() {
           }
         />
       </Routes>
-    </CiderProvider>
+    </PlaybackBoundary>
   );
 }

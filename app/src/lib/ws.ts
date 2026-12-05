@@ -30,6 +30,10 @@ class RealtimeClient {
     ) {
       return;
     }
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     this.open();
   }
 
@@ -38,6 +42,7 @@ class RealtimeClient {
     this.ws = ws;
 
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.reconnectDelay = 1000;
       this.notifyConnect(true);
       this.startHeartbeat();
@@ -49,6 +54,7 @@ class RealtimeClient {
     };
 
     ws.onmessage = raw => {
+      if (this.ws !== ws) return;
       try {
         const event = JSON.parse(raw.data as string) as WSServerEvent;
         for (const handler of this.handlers) handler(event);
@@ -58,13 +64,15 @@ class RealtimeClient {
     };
 
     ws.onclose = () => {
+      if (this.ws !== ws) return;
+      this.ws = null;
       this.stopHeartbeat();
       this.notifyConnect(false);
-      this.ws = null;
       if (this.shouldConnect) this.scheduleReconnect();
     };
 
     ws.onerror = () => {
+      if (this.ws !== ws) return;
       ws.close();
     };
   }
@@ -73,7 +81,7 @@ class RealtimeClient {
     if (this.reconnectTimer) return;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.shouldConnect) this.open();
+      if (this.shouldConnect) this.connect();
     }, this.reconnectDelay);
     this.reconnectDelay = Math.min(this.reconnectDelay * 2, 15000);
   }
@@ -141,8 +149,12 @@ class RealtimeClient {
       this.reconnectTimer = null;
     }
     this.stopHeartbeat();
-    this.ws?.close();
+    const socket = this.ws;
     this.ws = null;
+    if (socket) {
+      socket.close();
+      this.notifyConnect(false);
+    }
     for (const waiter of this.connectionWaiters) {
       clearTimeout(waiter.timer);
       waiter.reject(new Error("Conexão realtime encerrada."));

@@ -38,6 +38,10 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
+import "./styles/tokens.css";
+import "./styles/base.css";
+import "./styles/web.css";
+
 import { releaseNowPlaying } from "./activity";
 import { useCider } from "./useCider";
 import { useCiderLibrary } from "./library";

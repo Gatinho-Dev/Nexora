@@ -115,7 +115,7 @@ export function DMListItem({
             src={other.avatar}
             size="sm"
             showStatus
-            statusOverride={other.status ?? "offline"}
+            initialStatus={other.status}
           />
         ) : (
           <Avatar name="Conversa" size="sm" />

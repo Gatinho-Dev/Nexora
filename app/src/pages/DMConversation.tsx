@@ -53,12 +53,13 @@ export function DMConversation() {
   const { onOpenProfile } = useOutletContext<AppOutletContext>();
   const params = useParams();
   const conversationId = Number(params.conversationId);
+  const validConversationId = Number.isSafeInteger(conversationId) && conversationId > 0;
   const isMobile = useIsMobile();
   const me = trpc.auth.me.useQuery().data;
   const conversation = trpc.dm.get.useQuery(
     { conversationId },
     {
-      enabled: Number.isFinite(conversationId) && conversationId > 0,
+      enabled: validConversationId,
       retry: false,
     }
   );
@@ -424,15 +425,23 @@ export function DMConversation() {
       </SidebarPortal>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {conversation.error ? (
+        {!validConversationId || conversation.error ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-chat text-xs text-muted2">
             <UsersRound className="h-8 w-8 text-faint" aria-hidden />
-            Conversa não encontrada ou você não participa mais dela.
+            <p>Não foi possível abrir esta conversa.</p>
+            {validConversationId && !["FORBIDDEN", "NOT_FOUND", "UNAUTHORIZED"].includes(conversation.error?.data?.code ?? "") && (
+              <button type="button" onClick={() => void conversation.refetch()} disabled={conversation.isFetching} className="rounded-lg bg-hov px-4 py-2 text-sm font-semibold text-foreground">
+                {conversation.isFetching ? "Carregando…" : "Tentar de novo"}
+              </button>
+            )}
+            <button type="button" onClick={() => navigate("/channels/@me")} className="px-4 py-2 text-sm text-foreground underline">
+              Voltar às conversas
+            </button>
           </div>
         ) : !conversation.data || !me ? (
-                      <div className="flex flex-1 items-center justify-center bg-chat">
-              <NexoraOrb state="working" size={64} label="Carregando conversa" />
-            </div>
+          <div className="flex flex-1 items-center justify-center bg-chat">
+            <NexoraOrb state="working" size={64} label="Carregando conversa" />
+          </div>
         ) : (
           <ChatArea
             key={conversationId}

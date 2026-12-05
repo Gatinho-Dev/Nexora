@@ -98,21 +98,21 @@ export default function LiveLobby() {
         description="Crie uma sala gratuita no Nexora Live e converse com seus amigos por voz, vídeo, compartilhamento de tela e chat. Sem cadastro."
         canonicalPath="/live"
       />
-      <a className="landing-skip-link" href="#live-conteudo">
+      <a className="live-skip" href="#live-conteudo">
         Pular para o conteúdo
       </a>
 
-      <header className="landing-header">
-        <div className="landing-shell landing-nav-row">
-          <Link to="/" className="landing-brand" aria-label="Voltar ao Nexora">
-            <NexoraAppIcon className="landing-brand__icon" decorative />
+      <header className="live-header">
+        <div className="live-nav">
+          <Link to="/" className="live-brand" aria-label="Voltar ao Nexora">
+            <NexoraAppIcon className="live-brand__icon" decorative />
             <span>Nexora Live</span>
             <span className="live-beta-badge" aria-label="Recurso em beta">
               Beta
             </span>
           </Link>
-          <div className="landing-nav-actions">
-            <Link className="landing-button landing-button--ghost" to="/">
+          <div className="live-nav-actions">
+            <Link className="live-action live-action--secondary" to="/">
               <ArrowLeft aria-hidden /> Nexora
             </Link>
           </div>
@@ -176,7 +176,7 @@ export default function LiveLobby() {
 
             <button
               type="submit"
-              className="landing-button landing-button--primary landing-button--large live-lobby__cta"
+              className="live-action live-action--primary live-action--large live-lobby__cta"
               disabled={creating || !trimmedNick}
             >
               <Zap aria-hidden />
@@ -203,7 +203,7 @@ export default function LiveLobby() {
             />
             <button
               type="submit"
-              className="landing-button landing-button--ghost landing-button--large live-lobby__cta"
+              className="live-action live-action--secondary live-action--large live-lobby__cta"
               disabled={!trimmedNick || !roomInput.trim()}
             >
               <Users aria-hidden />

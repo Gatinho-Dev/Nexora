@@ -371,7 +371,7 @@ export default function LiveRoomPage() {
                 <div className="live-lobby__actions">
                   <Link
                     to="/live"
-                    className="landing-button landing-button--primary landing-button--large"
+                    className="live-action live-action--primary live-action--large"
                   >
                     Criar nova sala
                   </Link>
@@ -442,7 +442,7 @@ export default function LiveRoomPage() {
                   </div>
                   <button
                     type="button"
-                    className="landing-button landing-button--ghost"
+                    className="live-action live-action--secondary"
                     onClick={() => void testDevices()}
                   >
                     <Video aria-hidden />
@@ -450,7 +450,7 @@ export default function LiveRoomPage() {
                   </button>
                   <button
                     type="submit"
-                    className="landing-button landing-button--primary landing-button--large live-lobby__cta"
+                    className="live-action live-action--primary live-action--large live-lobby__cta"
                     disabled={room.status === "connecting" || !nickname.trim()}
                   >
                     {room.status === "connecting" ? "Entrando..." : "Entrar na sala"}
