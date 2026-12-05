@@ -1019,7 +1019,7 @@ export function MessageInput({
         >
           <div className="absolute inset-0 bg-black/60 animate-in fade-in duration-150" />
           <div
-            className="absolute inset-x-3 bottom-3 space-y-1 rounded-2xl border border-white/10 bg-panel p-2 shadow-2xl pb-[calc(env(safe-area-inset-bottom)+8px)] animate-in slide-in-from-bottom duration-200"
+            className="absolute inset-x-3 bottom-3 space-y-1 rounded-2xl border border-border bg-panel p-2 shadow-2xl pb-[calc(env(safe-area-inset-bottom)+8px)] animate-in slide-in-from-bottom duration-200"
             onClick={e => e.stopPropagation()}
             role="menu"
             aria-label="Adicionar anexo"
@@ -1107,7 +1107,7 @@ export function MessageInput({
       {/* Menu + (desktop): popup ancorado */}
       {attachOpen && isMobile === false && (
         <div
-          className="absolute bottom-full left-0 mb-2 w-64 overflow-hidden rounded-xl border border-white/10 bg-panel shadow-2xl z-30 select-none animate-in fade-in slide-in-from-bottom-1 duration-150"
+          className="absolute bottom-full left-0 mb-2 w-64 overflow-hidden rounded-xl border border-border bg-panel shadow-2xl z-30 select-none animate-in fade-in slide-in-from-bottom-1 duration-150"
           role="menu"
           aria-label="Adicionar anexo"
           onMouseLeave={() => setAttachOpen(false)}
@@ -1180,7 +1180,7 @@ export function MessageInput({
 
       {/* Reply header banner */}
       {replyingTo && (
-        <div className="flex items-center gap-2 rounded-t-xl bg-sidebar border border-white/10 px-3.5 py-2 text-xs text-white select-none">
+        <div className="flex items-center gap-2 rounded-t-xl bg-sidebar border border-border px-3.5 py-2 text-xs text-foreground select-none">
           <CornerUpLeft className="h-3.5 w-3.5 text-[#5865F2]" />
           <span>
             Respondendo a{" "}
@@ -1192,7 +1192,7 @@ export function MessageInput({
             {replyingTo.content}
           </span>
           <button
-            className="text-muted2 hover:text-white transition-colors"
+            className="text-muted2 hover:text-foreground transition-colors"
             onClick={() => setReplyingTo(null)}
           >
             <X className="h-4 w-4" />
@@ -1202,18 +1202,18 @@ export function MessageInput({
 
       {/* Uploads em andamento (progresso + cancelar) */}
       {uploadingItems.length > 0 && (
-        <div className="flex flex-wrap gap-2 rounded-t-xl bg-sidebar border border-white/10 px-3.5 py-2.5">
+        <div className="flex flex-wrap gap-2 rounded-t-xl bg-sidebar border border-border px-3.5 py-2.5">
           {uploadingItems.map(item => (
             <div
               key={item.tempId}
-              className="flex w-52 flex-col gap-1.5 rounded-lg border border-white/10 bg-panel px-2.5 py-2 text-xs text-bodyx"
+              className="flex w-52 flex-col gap-1.5 rounded-lg border border-border bg-panel px-2.5 py-2 text-xs text-bodyx"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-medium">{item.name}</span>
                 <button
                   onClick={() => cancelUpload(item.tempId)}
                   aria-label={`Cancelar envio de ${item.name}`}
-                  className="rounded p-0.5 text-muted2 hover:text-white"
+                  className="rounded p-0.5 text-muted2 hover:text-foreground"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1234,7 +1234,7 @@ export function MessageInput({
 
       {/* Pending attachments */}
       {files.length > 0 && (
-        <div className="flex flex-wrap gap-2 rounded-t-xl bg-sidebar border border-white/10 px-3.5 py-2.5">
+        <div className="flex flex-wrap gap-2 rounded-t-xl bg-sidebar border border-border px-3.5 py-2.5">
           {files.map(f => {
             const isSpoiler = spoilerIds.includes(f.id);
             const isFailed = f.failed === true;
@@ -1245,7 +1245,7 @@ export function MessageInput({
                   "relative flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs",
                   isFailed
                     ? "border-amber-400/40 bg-amber-400/[0.08] text-amber-100"
-                    : "border-white/10 bg-panel text-bodyx"
+                    : "border-border bg-panel text-bodyx"
                 )}
               >
                 {f.mimeType.startsWith("image/") ? (
@@ -1287,7 +1287,7 @@ export function MessageInput({
                       isSpoiler ? "Remover marcação de spoiler" : "Marcar como spoiler"
                     }
                     onClick={() => toggleSpoiler(f.id)}
-                    className="rounded-full bg-white/10 p-0.5 text-muted2 hover:text-white transition-colors"
+                    className="rounded-full bg-white/10 p-0.5 text-muted2 hover:text-foreground transition-colors"
                   >
                     {isSpoiler ? (
                       <EyeOff className="h-3 w-3" />
@@ -1323,7 +1323,7 @@ export function MessageInput({
       {/* Voice recording controls */}
       {recording || recordedUrl ? (
         <NexoraVoiceBeam
-          className="flex items-center gap-3 rounded-xl bg-sidebar border border-white/10 px-4 py-3 text-white shadow-lg"
+          className="flex items-center gap-3 rounded-xl bg-sidebar border border-border px-4 py-3 text-white shadow-lg"
           level={recording ? recordingLevel : undefined}
         >
           {recording ? (
@@ -1373,7 +1373,7 @@ export function MessageInput({
               </span>
               <div className="ml-auto flex gap-2">
                 <button
-                  className="flex items-center gap-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-muted2 hover:text-white px-3 py-1.5 text-xs font-medium transition-colors"
+                  className="flex items-center gap-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-muted2 hover:text-foreground px-3 py-1.5 text-xs font-medium transition-colors"
                   onClick={cancelRecording}
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Descartar
@@ -1392,7 +1392,7 @@ export function MessageInput({
       ) : (
         <div
           className={cn(
-            "relative flex min-h-[52px] items-end gap-0.5 rounded-2xl border border-white/[0.06] bg-input px-2 py-1.5 transition-colors focus-within:border-primary md:min-h-11 md:gap-1.5 md:rounded-lg md:px-3.5 md:py-2",
+            "relative flex min-h-[52px] items-end gap-0.5 rounded-2xl border border-border bg-input px-2 py-1.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 md:min-h-11 md:gap-1.5 md:rounded-xl md:px-3.5 md:py-2",
             (replyingTo || files.length > 0) &&
               "rounded-t-none border-t-0"
           )}
@@ -1417,7 +1417,7 @@ export function MessageInput({
 
           {/* Chip do comando em modo argumentos */}
           {pendingCommand && (
-            <div className="absolute bottom-full left-0 mb-2 flex w-full max-w-md items-center gap-2 rounded-t-xl border border-white/10 border-b-0 bg-panel px-3 py-2 text-xs text-white z-30">
+            <div className="absolute bottom-full left-0 mb-2 flex w-full max-w-md items-center gap-2 rounded-t-xl border border-border border-b-0 bg-panel px-3 py-2 text-xs text-foreground z-30">
               {(() => {
                 const Icon = pendingCommand.icon;
                 return <Icon className="h-3.5 w-3.5 text-[#5865F2]" />;
@@ -1432,7 +1432,7 @@ export function MessageInput({
                   setCommandArgs("");
                   setText("");
                 }}
-                className="ml-auto rounded p-0.5 text-muted2 hover:text-white"
+                className="ml-auto rounded p-0.5 text-muted2 hover:text-foreground"
                 aria-label="Cancelar comando"
               >
                 <X className="h-3.5 w-3.5" />
@@ -1450,7 +1450,7 @@ export function MessageInput({
                     "w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left transition-colors",
                     i === mentionIndex
                       ? "bg-[#5865F2]/20 text-white font-bold"
-                      : "text-muted2 hover:bg-white/5 hover:text-white"
+                      : "text-muted2 hover:bg-white/5 hover:text-foreground"
                   )}
                   onMouseDown={e => {
                     e.preventDefault();
@@ -1500,7 +1500,7 @@ export function MessageInput({
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
-                  className="flex h-11 w-11 items-center justify-center text-muted2 hover:text-white transition-colors disabled:opacity-40 active:scale-90 rounded-full md:h-auto md:w-auto md:p-1.5"
+                  className="flex h-11 w-11 items-center justify-center text-muted2 hover:text-foreground transition-colors disabled:opacity-40 active:scale-90 rounded-full md:h-auto md:w-auto md:p-1.5"
                   disabled={disabled || uploading}
                   onClick={() => {
                     if (isMobile) setAttachOpen(true);
@@ -1516,8 +1516,9 @@ export function MessageInput({
 
           <textarea
             ref={textareaRef}
+            aria-label={placeholder || "Escrever mensagem"}
             rows={1}
-            className="min-h-[40px] max-h-48 flex-1 resize-none bg-transparent py-2 text-[16px] leading-6 text-bodyx outline-none placeholder:text-faint disabled:opacity-50 md:py-1.5 md:text-sm"
+            className="min-h-[40px] min-w-0 max-h-48 flex-1 resize-none bg-transparent py-2 text-[16px] leading-6 text-bodyx outline-none placeholder:text-faint disabled:opacity-50 md:py-1.5 md:text-sm"
             placeholder={
               pendingCommand
                 ? pendingCommand.args?.[0]?.placeholder ?? "Argumentos do comando…"
@@ -1564,7 +1565,7 @@ export function MessageInput({
                 }}
               >
                 <button
-                  className="hidden sm:block p-1.5 text-muted2 hover:text-white transition-colors disabled:opacity-40"
+                  className="hidden sm:block p-1.5 text-muted2 hover:text-foreground transition-colors disabled:opacity-40"
                   title="Stickers"
                   type="button"
                   aria-label="Stickers"
@@ -1580,7 +1581,7 @@ export function MessageInput({
           <Suspense fallback={<PickerFallback />}>
             <EmojiPickerPro onPick={emoji => setText(t => t + emoji)}>
               <button
-                className="flex h-11 w-11 items-center justify-center text-muted2 hover:text-white transition-colors md:h-auto md:w-auto md:p-1.5"
+                className="flex h-11 w-11 items-center justify-center text-muted2 hover:text-foreground transition-colors md:h-auto md:w-auto md:p-1.5"
                 title="Emojis"
                 type="button"
                 aria-label="Emojis"
@@ -1595,7 +1596,7 @@ export function MessageInput({
             <Suspense fallback={<PickerFallback />}>
               <GifPicker onPick={url => setText(t => `${t}${t ? " " : ""}${url} `)}>
                 <button
-                  className="hidden sm:block p-0.5 text-[10px] font-extrabold tracking-wider rounded bg-white/5 hover:bg-white/15 border border-[#B5BAC1]/40 text-muted2 hover:text-white transition-colors disabled:opacity-40"
+                  className="hidden sm:block p-0.5 text-[10px] font-extrabold tracking-wider rounded bg-white/5 hover:bg-white/15 border border-[#B5BAC1]/40 text-muted2 hover:text-foreground transition-colors disabled:opacity-40"
                   title="GIFs"
                   type="button"
                   aria-label="GIFs"
@@ -1613,7 +1614,7 @@ export function MessageInput({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
-                    className="hidden sm:block p-1.5 text-muted2 hover:text-white transition-colors disabled:opacity-40"
+                    className="hidden sm:block p-1.5 text-muted2 hover:text-foreground transition-colors disabled:opacity-40"
                     title="Apps e comandos"
                     type="button"
                     aria-label="Apps e comandos"
@@ -1653,7 +1654,7 @@ export function MessageInput({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
-                    className="p-1.5 text-muted2 hover:text-white transition-colors disabled:opacity-40"
+                    className="p-1.5 text-muted2 hover:text-foreground transition-colors disabled:opacity-40"
                     disabled={disabled}
                     onClick={startRecording}
                   >

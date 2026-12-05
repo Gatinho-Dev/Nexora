@@ -207,6 +207,7 @@ export async function buildMessageDTOs(
       id: msg.id,
       channelId: msg.channelId,
       conversationId: msg.conversationId,
+      threadId: msg.threadId,
       authorId: msg.authorId,
       content: msg.tag === "removed" ? "" : msg.content,
       replyToId: msg.replyToId,

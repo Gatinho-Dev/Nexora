@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router";
 import {
   AlertCircle,
   ChevronDown,
-  Compass,
   Filter,
   Link2,
   Search,
@@ -36,8 +35,6 @@ const SORT_OPTIONS = [
   { value: "recent", label: "Mais recentes" },
 ] as const;
 
-type SortValue = (typeof SORT_OPTIONS)[number]["value"];
-
 function hasFilters(
   query: string,
   categoryId: number | null,
@@ -47,16 +44,12 @@ function hasFilters(
 }
 
 export default function ExplorePage() {
-  const [searchParams] = useSearchParams();
-  const [query, setQuery] = useState(searchParams.get("q") ?? "");
-  const [tag, setTag] = useState(searchParams.get("tag") ?? "");
-  const [categoryId, setCategoryId] = useState<number | null>(() => {
-    const value = searchParams.get("category");
-    if (!value) return null;
-    const parsed = Number(value);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-  });
-  const [sort, setSort] = useState<SortValue>("recommended");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = (searchParams.get("q") ?? "").slice(0, 80);
+  const tag = (searchParams.get("tag") ?? "").slice(0, 32);
+  const category = Number(searchParams.get("category"));
+  const categoryId = Number.isSafeInteger(category) && category > 0 ? category : null;
+  const sort = SORT_OPTIONS.find(option => option.value === searchParams.get("sort"))?.value ?? "recommended";
   const [inviteOpen, setInviteOpen] = useState(false);
   const [selectedServerId, setSelectedServerId] = useState<number | null>(null);
   const debouncedQuery = useDebouncedValue(query);
@@ -104,25 +97,18 @@ export default function ExplorePage() {
     ].find(server => server.id === selectedServerId) ?? null;
   }, [featured.data?.items, popular.data?.items, recent.data?.items, resultItems, selectedServerId]);
 
-  const updateCategory = (value: number | null) => {
-    setCategoryId(value);
+  function updateFilter(key: string, value: string) {
     const next = new URLSearchParams(searchParams);
-    if (value) next.set("category", String(value));
-    else next.delete("category");
-    window.history.replaceState(
-      null,
-      "",
-      `${window.location.pathname}?${next}`
-    );
-  };
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  }
 
-  const clearFilters = () => {
-    setQuery("");
-    setTag("");
-    setCategoryId(null);
-    setSort("recommended");
-    window.history.replaceState(null, "", window.location.pathname);
-  };
+  function clearFilters() {
+    const next = new URLSearchParams(searchParams);
+    for (const key of ["q", "tag", "category", "sort"]) next.delete(key);
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  }
 
   const openServer = (server: ServerDiscoveryDTO) => setSelectedServerId(server.id);
   const retryExplore = () => {
@@ -150,11 +136,7 @@ export default function ExplorePage() {
         <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8">
           <header className="flex flex-col gap-6 border-b border-border/70 py-7 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                <Compass size={16} aria-hidden />
-                Descoberta da Nexora
-              </div>
-              <h1 className="mt-3 text-3xl font-bold tracking-[-0.055em] sm:text-4xl">
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
                 Encontre sua comunidade
               </h1>
               <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
@@ -173,7 +155,7 @@ export default function ExplorePage() {
             </Button>
           </header>
 
-          <section className="sticky top-0 z-20 -mx-4 border-b border-border/60 bg-chat/90 px-4 py-4 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+          <section className="xl:sticky top-0 z-20 -mx-4 border-b border-border/60 bg-chat/90 px-4 py-4 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
             <div className="relative">
               <Search
                 className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
@@ -181,8 +163,9 @@ export default function ExplorePage() {
               />
               <Input
                 value={query}
-                onChange={event => setQuery(event.target.value)}
-                placeholder="Pesquisar comunidades..."
+                onChange={event => updateFilter("q", event.target.value)}
+                maxLength={80}
+                placeholder="Pesquisar comunidades"
                 aria-label="Pesquisar comunidades"
                 className="h-12 rounded-xl border-border/80 bg-card pl-12 pr-11 text-base shadow-sm"
               />
@@ -190,7 +173,7 @@ export default function ExplorePage() {
                 <button
                   type="button"
                   className="absolute right-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                  onClick={() => setQuery("")}
+                  onClick={() => updateFilter("q", "")}
                   aria-label="Limpar pesquisa"
                 >
                   <X size={16} aria-hidden />
@@ -200,8 +183,8 @@ export default function ExplorePage() {
             <div className="mt-3 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div
                 className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1"
-                 aria-label="Categorias"
-
+                role="group"
+                aria-label="Categorias"
               >
                 <Filter
                   size={15}
@@ -210,15 +193,20 @@ export default function ExplorePage() {
                 />
                 <CategoryButton
                   active={categoryId === null}
-                  onClick={() => updateCategory(null)}
+                  onClick={() => updateFilter("category", "")}
                 >
                   Todos
                 </CategoryButton>
+                {categories.isError && (
+                  <Button variant="outline" size="sm" onClick={() => void categories.refetch()}>
+                    Recarregar categorias
+                  </Button>
+                )}
                 {categories.data?.map(category => (
                   <CategoryButton
                     key={category.id}
                     active={categoryId === category.id}
-                    onClick={() => updateCategory(category.id)}
+                    onClick={() => updateFilter("category", String(category.id))}
                   >
                     {category.name}
                   </CategoryButton>
@@ -227,14 +215,15 @@ export default function ExplorePage() {
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
                   value={tag}
-                  onChange={event => setTag(event.target.value)}
+                  onChange={event => updateFilter("tag", event.target.value)}
+                  maxLength={32}
                   placeholder="Filtrar por tag"
                   aria-label="Filtrar por tag"
                   className="h-9 w-full rounded-lg bg-card text-xs sm:w-40"
                 />
                 <Select
                   value={sort}
-                  onValueChange={value => setSort(value as SortValue)}
+                  onValueChange={value => updateFilter("sort", value === "recommended" ? "" : value)}
                 >
                   <SelectTrigger
                     className="h-9 w-full bg-card text-xs sm:w-44"

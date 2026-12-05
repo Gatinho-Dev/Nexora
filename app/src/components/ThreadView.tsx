@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { WorkspaceError } from "./WorkspaceHeader";
 import { trpc } from "@/providers/trpc";
 import { Avatar } from "@/components/Avatar";
 import { MessageItem } from "./chat/MessageItem";
@@ -25,6 +26,8 @@ export function ThreadView({
   const navigate = useNavigate();
   const channelId = Number(params.channelId);
   const threadId = Number(params.threadId);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const targetMessage = Number(searchParams.get("message")) || undefined;
   const me = trpc.auth.me.useQuery().data;
   const [archivedList, setArchivedList] = useState(false);
 
@@ -36,9 +39,13 @@ export function ThreadView({
   const current = threads.find(t => t.id === threadId);
 
   const list = trpc.message.list.useQuery(
-    { channelId, threadId, limit: 100 },
+    { channelId, threadId, limit: 100, around: targetMessage },
     { enabled: !!current }
   );
+
+  useEffect(() => {
+    if (targetMessage && list.data) document.getElementById(`msg-${targetMessage}`)?.scrollIntoView({ block: "center" });
+  }, [targetMessage, list.data]);
 
   const archive = trpc.threads.archive.useMutation({
     onSuccess: () => {
@@ -48,6 +55,10 @@ export function ThreadView({
     onError: e => toast.error(e.message),
   });
 
+  if (threadQuery.isError) {
+    return <div className="m-auto"><WorkspaceError subject="esta thread" retry={() => void threadQuery.refetch()} /></div>;
+  }
+
   if (!threadQuery.isLoading && !current) {
     return (
       <div className="flex flex-1 items-center justify-center bg-chat text-sm text-muted2">
@@ -56,14 +67,13 @@ export function ThreadView({
     );
   }
 
-  const canArchive =
-    current && (current.createdById === me?.id || !current.archivedAt);
+  const canArchive = current?.canArchive;
 
   return (
     <div className="flex min-h-0 flex-1">
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col bg-chat text-foreground">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-black/20 px-3 select-none shadow-sm">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-panel px-3 select-none">
           <button
             onClick={() => navigate(`/channels/${serverId}/${channelId}`)}
             className="rounded p-1 text-muted2 hover:bg-white/10 hover:text-foreground"
@@ -100,8 +110,10 @@ export function ThreadView({
         </header>
 
         <div className="flex-1 overflow-y-auto px-4 py-4">
-          {list.isLoading ? (
+          {threadQuery.isLoading || list.isLoading ? (
             <p className="py-8 text-center text-xs text-muted2">Carregando...</p>
+          ) : list.isError ? (
+            <WorkspaceError subject="as mensagens" retry={() => void list.refetch()} />
           ) : (list.data?.messages.length ?? 0) === 0 ? (
             <p className="py-10 text-center text-xs text-muted2">
               Comece a conversa desta thread.
@@ -115,7 +127,7 @@ export function ThreadView({
                   grouped={false}
                   myId={me?.id ?? 0}
                   canManageMessages={false}
-                  onJumpTo={() => {}}
+                  onJumpTo={id => setSearchParams({ message: String(id) })}
                   onOpenProfile={onOpenProfile}
                 />
               ))}
@@ -123,22 +135,22 @@ export function ThreadView({
           )}
         </div>
 
-        {!current?.archivedAt ? (
+        {current && !current.archivedAt ? (
           <MessageInput
             channelId={channelId}
             threadId={threadId}
             placeholder={`Responder em 🧵 ${current?.name ?? ""}`}
           />
-        ) : (
+        ) : current ? (
           <p className="shrink-0 border-t border-white/[0.06] py-4 text-center text-xs text-muted2">
             Esta thread está arquivada.
           </p>
-        )}
+        ) : null}
       </div>
 
       {/* Threads sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-l border-black/20 bg-sidebar lg:flex">
-        <div className="flex h-12 items-center justify-between border-b border-black/10 px-3">
+      <aside className="hidden w-60 shrink-0 flex-col border-l border-border bg-sidebar lg:flex">
+        <div className="flex h-12 items-center justify-between border-b border-border px-3">
           <button
             onClick={() => setArchivedList(a => !a)}
             className={cn("text-[11px] font-bold uppercase tracking-wider", archivedList ? "text-primary" : "text-faint")}

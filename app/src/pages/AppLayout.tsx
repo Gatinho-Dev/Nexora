@@ -1,5 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ModalLoadingFallback } from "@/components/modals/ModalLoadingFallback";
+import * as Dialog from "@radix-ui/react-dialog";
+import { MobileSidebarSlot } from "@/lib/appOutletContext";
+import "./Workspace.css";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { trpc } from "@/providers/trpc";
 import { useAuth } from "@/hooks/useAuth";
@@ -35,6 +38,7 @@ import { BottomNav, type MobileTab } from "@/components/mobile/BottomNav";
 import { YouSheet } from "@/components/mobile/YouSheet";
 import { NotificationsSheet } from "@/components/mobile/NotificationsSheet";
 import { ServersSheet } from "@/components/mobile/ServersSheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
 import { toast } from "sonner";
 import { TriangleAlert } from "lucide-react";
@@ -47,8 +51,11 @@ export function AppLayout() {
   useRealtime(user?.id);
   const location = useLocation();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const mobileNavOpen = useAppStore(s => s.mobileNavOpen);
   const setMobileNavOpen = useAppStore(s => s.setMobileNavOpen);
+  const [drawerSlot, setDrawerSlot] = useState<HTMLDivElement | null>(null);
+  const menuOpener = useRef<HTMLElement | null>(null);
   const setMembersOpen = useAppStore(s => s.setMembersOpen);
   const hasIntegrationReturn = (() => {
     const params = new URLSearchParams(location.search);
@@ -164,7 +171,7 @@ export function AppLayout() {
   useEffect(() => {
     setMobileNavOpen(false);
     setMembersOpen(false);
-  }, [location.pathname, setMobileNavOpen, setMembersOpen]);
+  }, [location.pathname, isMobile, setMobileNavOpen, setMembersOpen]);
 
   if (isLoading || !user) {
     return (
@@ -207,7 +214,7 @@ export function AppLayout() {
   function handleMobileTab(tab: MobileTab) {
     if (tab === "home") {
       navigate("/channels/@me");
-      setMobileTab("home");
+      setMobileTab(null);
       return;
     }
     // sheets toggle; navigating away closes overlays
@@ -224,29 +231,42 @@ export function AppLayout() {
   };
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-rail select-none text-[#F2F3F5]">
+    <div className="nexora-workspace flex h-[100dvh] flex-col overflow-hidden bg-rail text-foreground">
       <Seo noindex canonicalPath="/channels/@me" />
       <MigrationBanner />
       <GlobalMessageBanner />
 
       <div className="flex min-h-0 flex-1">
       {/* Desktop Rail */}
-      <div className="hidden md:flex h-full">
-        <ServerRail />
-      </div>
+      {!isMobile && <ServerRail />}
 
       {/* Mobile Drawer */}
-      {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
-            onClick={() => setMobileNavOpen(false)}
-          />
-          <div className="nexora-mobile-drawer absolute left-0 top-0 flex h-full max-w-[calc(100vw-16px)] shadow-2xl">
-            <ServerRail />
-            <div id="mobile-sidebar-slot" className="mobile-drawer-slot flex h-full min-w-0" />
-          </div>
-        </div>
+      {isMobile && (
+        <Dialog.Root open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+            <Dialog.Content
+              aria-describedby={undefined}
+              className="nexora-mobile-drawer fixed inset-y-0 left-0 z-40 flex max-w-[calc(100vw-12px)] flex-col bg-sidebar text-foreground shadow-2xl"
+              onOpenAutoFocus={() => { menuOpener.current = document.activeElement as HTMLElement; }}
+              onCloseAutoFocus={event => {
+                event.preventDefault();
+                menuOpener.current?.focus();
+              }}
+            >
+              <div className="flex min-h-12 items-center justify-between border-b border-border px-3">
+                <Dialog.Title className="font-semibold">Navegação</Dialog.Title>
+                <Dialog.Close aria-label="Fechar menu" className="grid size-11 place-items-center rounded-lg text-muted2 hover:bg-hov">
+                  <X size={18} aria-hidden />
+                </Dialog.Close>
+              </div>
+              <div className="flex min-h-0 flex-1">
+                <ServerRail />
+                <div ref={setDrawerSlot} className="mobile-drawer-slot flex min-w-0 empty:hidden" />
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       )}
 
       <div
@@ -262,7 +282,7 @@ export function AppLayout() {
       >
         {safety.data?.safety.accountStatus === "suspended" && (
           <button
-            onClick={() => navigate("/channels/@me")}
+            onClick={() => { setSettingsTab("standing"); setSettingsOpen(true); }}
             className="flex items-center justify-center gap-2 bg-red-500/15 px-3 py-2 text-left text-xs font-semibold text-red-200 hover:bg-red-500/20"
             aria-label="Conta suspensa: consulte o Status da Conta"
           >
@@ -286,11 +306,13 @@ export function AppLayout() {
         {/* Mobile top bar — só nas telas sem header próprio (home, requests,
             oficial). Em servidores e conversas o header da tela é único. */}
         {showMobileTopBar && (
-          <div className="flex h-14 items-center gap-1 border-b border-black/20 bg-sidebar/95 px-2 text-foreground backdrop-blur-xl md:hidden">
+          <div className="flex h-14 items-center gap-1 border-b border-border bg-sidebar/95 px-2 text-foreground backdrop-blur-xl md:hidden">
             <button
               onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="flex h-11 w-11 items-center justify-center rounded-md text-muted2 hover:bg-hov hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-md text-muted2 hover:bg-hov hover:text-foreground"
               aria-label={mobileNavOpen ? "Fechar menu" : "Abrir menu"}
+              aria-haspopup="dialog"
+              aria-expanded={mobileNavOpen}
               title="Menu"
             >
               {mobileNavOpen ? (
@@ -305,21 +327,24 @@ export function AppLayout() {
               aria-label="Ir para o início da Nexora"
               title="Nexora"
             >
-              <NexoraLogo className="h-6 w-[112px]" decorative />
+              <NexoraLogo surface="light" className="h-6 w-[112px] dark:hidden" decorative />
+              <NexoraLogo surface="dark" className="hidden h-6 w-[112px] dark:block" decorative />
             </button>
           </div>
         )}
 
-        <Outlet
-          context={{
-            onOpenContextMenu: handleOpenContextMenu,
-            onOpenProfile: setActiveProfileUserId,
-          }}
-        />
+        <MobileSidebarSlot.Provider value={drawerSlot}>
+          <Outlet
+            context={{
+              onOpenContextMenu: handleOpenContextMenu,
+              onOpenProfile: setActiveProfileUserId,
+            }}
+          />
+        </MobileSidebarSlot.Provider>
       </div>
 
       {/* Mobile navigation layer */}
-      {!inVoiceCall && (
+      {isMobile && !inVoiceCall && (
         <BottomNav
           activeTab={mobileTab ?? inferTab(location.pathname)}
           onTabChange={handleMobileTab}
@@ -346,13 +371,13 @@ export function AppLayout() {
       />
       <ShortcutsModal open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <ReportHost />
-      <Suspense fallback={<ModalLoadingFallback label="Carregando configurações…" />}>
+      {settingsOpen && <Suspense fallback={<ModalLoadingFallback label="Carregando configurações…" />}>
         <UserSettingsModal
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
           initialTab={settingsTab}
         />
-      </Suspense>
+      </Suspense>}
       <IncomingCallToast />
       <NotificationPopupHost />
       <VoiceMediaRenderer myUserId={user.id} />

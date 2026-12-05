@@ -11,6 +11,7 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
+import { WorkspaceError } from "@/components/WorkspaceHeader";
 import { DMSidebar } from "@/components/DMSidebar";
 import { SidebarPortal } from "@/components/SidebarPortal";
 import { OfficialIdentity } from "@/components/official/OfficialIdentity";
@@ -30,22 +31,22 @@ const kindPresentation: Record<
   GENERAL: {
     label: "Comunicado",
     icon: Megaphone,
-    className: "border-[#5865F2]/35 bg-[#5865F2]/10 text-[#aab3ff]",
+    className: "border-[#5865F2]/35 bg-[#5865F2]/10 text-primary",
   },
   UPDATE: {
     label: "Novidade",
     icon: Sparkles,
-    className: "border-[#6e7cff]/35 bg-[#6e7cff]/10 text-[#c2c8ff]",
+    className: "border-[#6e7cff]/35 bg-[#6e7cff]/10 text-indigo-700 dark:text-indigo-300",
   },
   SECURITY: {
     label: "Segurança",
     icon: ShieldAlert,
-    className: "border-[#f0a64a]/35 bg-[#f0a64a]/10 text-[#f5bf75]",
+    className: "border-[#f0a64a]/35 bg-[#f0a64a]/10 text-amber-800 dark:text-amber-300",
   },
   MAINTENANCE: {
     label: "Manutenção",
     icon: Wrench,
-    className: "border-[#55b6a8]/35 bg-[#55b6a8]/10 text-[#7dd3c7]",
+    className: "border-[#55b6a8]/35 bg-[#55b6a8]/10 text-teal-800 dark:text-teal-300",
   },
 };
 
@@ -84,11 +85,11 @@ function dayLabel(value: string | Date) {
 function DayDivider({ date }: { date: string | Date }) {
   return (
     <div className="flex items-center gap-3 px-4 py-3 sm:px-7" role="separator">
-      <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-      <span className="shrink-0 text-[10px] font-semibold text-[#8b919b]">
+      <span className="h-px flex-1 bg-border" aria-hidden="true" />
+      <span className="shrink-0 text-[10px] font-semibold text-muted2">
         {dayLabel(date)}
       </span>
-      <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+      <span className="h-px flex-1 bg-border" aria-hidden="true" />
     </div>
   );
 }
@@ -134,7 +135,7 @@ function AnnouncementItem({ announcement }: { announcement: OfficialAnnouncement
           <OfficialIdentity compact className="[&>div:first-child]:hidden" />
           <time
             dateTime={new Date(announcement.publishedAt).toISOString()}
-            className="text-[10px] font-medium text-[#858b95]"
+            className="text-[10px] font-medium text-muted2"
           >
             {formatAnnouncementDate(announcement.publishedAt)}
           </time>
@@ -148,13 +149,13 @@ function AnnouncementItem({ announcement }: { announcement: OfficialAnnouncement
             {presentation.label}
           </span>
         </div>
-        <h2 className="mt-2 text-[15px] font-bold leading-snug text-[#f5f6f8]">
+        <h2 className="mt-2 text-[15px] font-bold leading-snug text-foreground">
           {announcement.title}
         </h2>
         {announcement.contentFormat === "MARKDOWN" ? (
           <MarkdownRenderer content={announcement.content} className="mt-1.5" />
         ) : (
-          <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-6 text-[#c8cdd5]">
+          <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-6 text-bodyx">
             {announcement.content}
           </p>
         )}
@@ -171,7 +172,7 @@ function AnnouncementItem({ announcement }: { announcement: OfficialAnnouncement
           </a>
         )}
         {announcement.expiresAt && (
-          <p className="mt-3 inline-flex items-center gap-1.5 text-[10px] text-[#858b95]">
+          <p className="mt-3 inline-flex items-center gap-1.5 text-[10px] text-muted2">
             <CalendarClock className="h-3.5 w-3.5" />
             Válido até {formatAnnouncementDate(announcement.expiresAt)}
           </p>
@@ -210,16 +211,16 @@ export function OfficialAnnouncements() {
   }, [unreadIds]);
 
   return (
-    <div className="flex min-h-0 flex-1 bg-[#1d1f24]">
+    <div className="flex min-h-0 flex-1 bg-chat">
       <SidebarPortal>
         <DMSidebar />
       </SidebarPortal>
 
-      <main className="flex min-w-0 flex-1 flex-col bg-[#22242a]" aria-label="Comunicados oficiais da Nexora">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-black/25 bg-[#202228] px-4 shadow-sm sm:px-5">
+      <main className="flex min-w-0 flex-1 flex-col bg-chat" aria-label="Comunicados oficiais da Nexora">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-panel px-4 shadow-sm sm:px-5">
           <OfficialIdentity compact />
-          <span className="hidden h-5 w-px bg-white/10 sm:block" aria-hidden="true" />
-          <p className="hidden truncate text-xs text-[#949aa4] sm:block">
+          <span className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+          <p className="hidden truncate text-xs text-muted2 sm:block">
             Mensagem Oficial da Nexora
           </p>
           {authority.data?.canAccess && (
@@ -227,7 +228,7 @@ export function OfficialAnnouncements() {
               size="sm"
               variant="ghost"
               onClick={() => navigate("/nexora-admin")}
-              className="ml-auto h-8 border border-[#5865F2]/30 bg-[#5865F2]/10 px-2.5 text-[11px] font-semibold text-[#bac1ff] hover:bg-[#5865F2]/20 hover:text-white"
+              className="ml-auto h-8 border border-[#5865F2]/30 bg-[#5865F2]/10 px-2.5 text-[11px] font-semibold text-foreground hover:bg-[#5865F2]/20 hover:text-white"
             >
               <ShieldAlert className="h-3.5 w-3.5" />
               Painel administrativo
@@ -235,12 +236,12 @@ export function OfficialAnnouncements() {
           )}
         </header>
 
-        <div className="border-b border-white/[0.06] bg-[#1f2127] px-4 py-3 sm:px-7">
+        <div className="border-b border-border bg-panel px-4 py-3 sm:px-7">
           <div className="mx-auto flex max-w-4xl items-start gap-3 rounded-lg border border-[#5865F2]/25 bg-[#5865F2]/[0.07] px-3.5 py-3">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#8e9aff]" />
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#e8eaff]">Canal oficial e somente leitura</p>
-              <p className="mt-0.5 text-[11px] leading-5 text-[#aeb4be]">
+              <p className="text-xs font-semibold text-foreground">Canal oficial e somente leitura</p>
+              <p className="mt-0.5 text-[11px] leading-5 text-muted2">
                 Este chat é destinado às notificações oficiais do Nexora. A Nexora nunca pedirá sua senha ou token da conta.
               </p>
             </div>
@@ -253,25 +254,25 @@ export function OfficialAnnouncements() {
               <div className="space-y-2 px-5 py-5 sm:px-7" role="status" aria-label="Carregando comunicados">
                 {[0, 1, 2].map(item => (
                   <div key={item} className="flex gap-3 py-3">
-                    <div className="h-10 w-10 animate-pulse rounded-xl bg-white/[0.06]" />
+                    <div className="h-10 w-10 animate-pulse rounded-xl bg-act" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-3 w-32 animate-pulse rounded bg-white/[0.06]" />
-                      <div className="h-4 w-2/3 animate-pulse rounded bg-white/[0.06]" />
-                      <div className="h-3 w-full animate-pulse rounded bg-white/[0.04]" />
+                      <div className="h-3 w-32 animate-pulse rounded bg-act" />
+                      <div className="h-4 w-2/3 animate-pulse rounded bg-act" />
+                      <div className="h-3 w-full animate-pulse rounded bg-hov" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : announcements.isError ? (
-              <div className="mx-5 my-8 rounded-lg border border-[#ed4245]/25 bg-[#ed4245]/10 px-4 py-4 text-sm text-[#ffb4b6] sm:mx-7">
-                Não foi possível carregar os comunicados oficiais. Tente novamente em instantes.
+              <div className="px-4 py-8">
+                <WorkspaceError subject="os comunicados oficiais" retry={() => void announcements.refetch()} />
               </div>
             ) : announcements.data?.items.length ? (
               <div className="pb-3">
                 {groupByDay(announcements.data.items).map(group => (
                   <section key={group.key} aria-label={dayLabel(group.date)}>
                     <DayDivider date={group.date} />
-                    <div className="divide-y divide-white/[0.055]">
+                    <div className="divide-y divide-border">
                       {group.items.map(item => (
                         <AnnouncementItem key={item.id} announcement={item} />
                       ))}
@@ -281,11 +282,11 @@ export function OfficialAnnouncements() {
               </div>
             ) : (
               <div className="flex min-h-[380px] flex-col items-center justify-center px-6 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.035] text-[#858c98]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-panel text-muted2">
                   <BellRing className="h-7 w-7" />
                 </div>
-                <h2 className="mt-4 text-base font-bold text-[#eef0f3]">Nenhum comunicado publicado</h2>
-                <p className="mt-1 max-w-sm text-xs leading-5 text-[#949aa4]">
+                <h2 className="mt-4 text-base font-bold text-foreground">Nenhum comunicado publicado</h2>
+                <p className="mt-1 max-w-sm text-xs leading-5 text-muted2">
                   Atualizações oficiais, avisos de segurança e novidades aparecerão aqui.
                 </p>
               </div>
@@ -293,13 +294,13 @@ export function OfficialAnnouncements() {
           </div>
         </section>
 
-        <footer className="shrink-0 border-t border-black/20 bg-[#202228] px-4 py-3 sm:px-5">
-          <div className="mx-auto flex max-w-4xl items-center gap-3 rounded-lg border border-white/[0.07] bg-[#191b20] px-3.5 py-2.5 text-[#8f96a1]">
+        <footer className="shrink-0 border-t border-border bg-panel px-4 py-3 sm:px-5">
+          <div className="mx-auto flex max-w-4xl items-center gap-3 rounded-lg border border-border bg-panel px-3.5 py-2.5 text-muted2">
             <LockKeyhole className="h-4 w-4 shrink-0" />
             <p className="min-w-0 flex-1 text-[11px] leading-4">
               Você não pode responder a esta conversa oficial.
             </p>
-            <span className="hidden items-center gap-1 text-[10px] text-[#6f7680] sm:inline-flex">
+            <span className="hidden items-center gap-1 text-[10px] text-muted2 sm:inline-flex">
               <CheckCheck className="h-3.5 w-3.5" />
               Autenticado pela Nexora
             </span>

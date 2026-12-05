@@ -4,6 +4,8 @@ import {
   desc,
   eq,
   inArray,
+  isNull,
+  ne,
   like,
   or,
   sql,
@@ -31,11 +33,22 @@ async function accessibleMessage(userId: number, messageId: number) {
   if (!message) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Mensagem não encontrada." });
   }
-  if (message.channelId) await requireChannelAccess(userId, message.channelId);
-  else if (message.conversationId)
-    await requireConversationAccess(userId, message.conversationId);
-  else throw new TRPCError({ code: "NOT_FOUND", message: "Mensagem não encontrada." });
+  await requireMessageSource(userId, message);
   return message;
+}
+
+async function requireMessageSource(
+  userId: number,
+  message: { channelId: number | null; conversationId: number | null },
+) {
+  if (message.channelId) {
+    const { perms } = await requireChannelAccess(userId, message.channelId);
+    if (perms.has("READ_MESSAGES")) return;
+  } else if (message.conversationId) {
+    await requireConversationAccess(userId, message.conversationId);
+    return;
+  }
+  throw new TRPCError({ code: "NOT_FOUND", message: "Mensagem não encontrada." });
 }
 
 export function parseNaturalSearch(raw: string) {
@@ -174,13 +187,19 @@ export const messageFeaturesRouter = createRouter({
         .orderBy(desc(schema.savedMessages.id))
         .limit(200);
       const visible: typeof rows = [];
+      const allowedSources = new Map<string, boolean>();
       for (const row of rows) {
-        try {
-          await accessibleMessage(ctx.user.id, row.message.id);
-          visible.push(row);
-        } catch {
-          // A saved entry remains private but inaccessible source content is not returned.
+        const key = row.message.channelId ? `ch:${row.message.channelId}` : `dm:${row.message.conversationId}`;
+        if (!allowedSources.has(key)) {
+          try {
+            await requireMessageSource(ctx.user.id, row.message);
+            allowedSources.set(key, true);
+          } catch (error) {
+            if (!(error instanceof TRPCError) || !["FORBIDDEN", "NOT_FOUND"].includes(error.code)) throw error;
+            allowedSources.set(key, false);
+          }
         }
+        if (allowedSources.get(key)) visible.push(row);
       }
       const messages = await buildMessageDTOs(visible.map(row => row.message));
       return visible.map((row, index) => ({ ...row.saved, message: messages[index] }));
@@ -190,11 +209,11 @@ export const messageFeaturesRouter = createRouter({
     .input(z.object({
       messageId: z.number(),
       folderId: z.number().nullable().optional(),
-      tags: z.array(z.string().min(1).max(32)).max(10).default([]),
+      tags: z.array(z.string().min(1).max(32)).max(10).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       await accessibleMessage(ctx.user.id, input.messageId);
-      if (input.folderId) {
+      if (input.folderId != null) {
         const folder = await getDb().query.savedMessageFolders.findFirst({
           where: and(
             eq(schema.savedMessageFolders.id, input.folderId),
@@ -203,14 +222,16 @@ export const messageFeaturesRouter = createRouter({
         });
         if (!folder) throw new TRPCError({ code: "NOT_FOUND", message: "Pasta não encontrada." });
       }
+      const tags = input.tags && [...new Set(input.tags.map(tag => tag.trim().toLowerCase()))];
       await getDb().insert(schema.savedMessages).values({
         userId: ctx.user.id,
         messageId: input.messageId,
         folderId: input.folderId ?? null,
-        tags: [...new Set(input.tags.map(tag => tag.trim().toLowerCase()))],
+        tags: tags ?? [],
       }).onDuplicateKeyUpdate({ set: {
-        folderId: input.folderId ?? null,
-        tags: [...new Set(input.tags.map(tag => tag.trim().toLowerCase()))],
+        messageId: input.messageId,
+        folderId: input.folderId,
+        tags,
       } });
       return { ok: true };
     }),
@@ -309,6 +330,7 @@ export const messageFeaturesRouter = createRouter({
         conditions.push(sql`EXISTS (SELECT 1 FROM attachments a WHERE a.messageId = ${schema.messages.id} AND a.mimeType LIKE ${prefix})`);
       }
 
+      conditions.push(or(isNull(schema.messages.tag), ne(schema.messages.tag, "removed"))!);
       const rows = await db.select().from(schema.messages).where(and(...conditions)).orderBy(desc(schema.messages.id)).limit(input.limit + 1);
       const page = rows.slice(0, input.limit);
       const messages = await buildMessageDTOs(page);

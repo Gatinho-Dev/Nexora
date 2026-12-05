@@ -2,6 +2,9 @@ import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Routes, Route, useLocation, useParams } from "react-router";
 import { hasStoredListenSession } from "@/cider/sessionKey";
 
+const SavedMessagesPage = lazy(() => import("./pages/SavedMessagesPage").then(m => ({ default: m.SavedMessagesPage })));
+const GlobalSearchPage = lazy(() => import("./pages/GlobalSearchPage").then(m => ({ default: m.GlobalSearchPage })));
+
 const Landing = lazy(() => import("./pages/Landing"));
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
@@ -331,6 +334,8 @@ export default function App() {
             </Deferred>
           }
         />
+        <Route path="/channels/@me/saved" element={<Deferred><SavedMessagesPage /></Deferred>} />
+        <Route path="/channels/@me/search" element={<Deferred><GlobalSearchPage /></Deferred>} />
         <Route
           path="/channels/@me/:conversationId"
           element={

@@ -152,7 +152,7 @@ export async function filterVisibleChannels<T extends typeof schema.channels.$in
     })),
   );
   return results
-    .filter(result => result.perms?.has(permission))
+    .filter(result => result.perms?.has("VIEW_CHANNEL") && result.perms.has(permission))
     .map(result => result.channel);
 }
 

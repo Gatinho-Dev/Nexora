@@ -21,6 +21,7 @@ import {
   MonitorStop,
   Settings2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 import {
   DropdownMenu,
@@ -58,7 +59,7 @@ export default function LiveRoomPage() {
   const setMediaState = room.setMediaState;
 
   const [nickname, setNickname] = useState(
-    loadIdentity()?.nickname || (location.state as { nickname?: string })?.nickname || ""
+    (location.state as { nickname?: string })?.nickname || loadIdentity()?.nickname || ""
   );
   const [joinError, setJoinError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -295,7 +296,9 @@ export default function LiveRoomPage() {
       fetchLiveRoomInfo(roomCode.toUpperCase()).then(info => {
         if (active) setPublicRoomName(info.name ?? null);
       })
-    );
+    ).catch(() => {
+      if (active) setPublicRoomName(null);
+    });
     return () => {
       active = false;
     };
@@ -307,7 +310,7 @@ export default function LiveRoomPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // clipboard bloqueado — usuário copia manualmente
+      toast.error("Não foi possível copiar. Copie o endereço da sala na barra do navegador.");
     }
   }
 

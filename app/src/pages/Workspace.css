@@ -1,0 +1,18 @@
+@font-face {
+  font-family: "Nexora Display";
+  src: url("../assets/fonts/bricolage-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+.nexora-workspace :where(header h1, main > h1) {
+  font-family: "Nexora Display", system-ui, sans-serif;
+  letter-spacing: -0.035em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nexora-mobile-drawer {
+    animation: none;
+  }
+}

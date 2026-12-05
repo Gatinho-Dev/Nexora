@@ -2,6 +2,9 @@ import { useActivitySummaries } from "@/hooks/useActivitySummaries";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useMemo, useState } from "react";
 import {
+  Bookmark,
+  ChevronDown,
+  Library,
   Compass,
   Disc3,
   Inbox,
@@ -96,19 +99,20 @@ export function DMSidebar({
   const friendsActive =
     location.pathname === "/channels/@me" ||
     location.pathname === "/channels/@me/friends";
+  const libraryActive = ["/channels/@me/saved", "/channels/@me/search"].includes(location.pathname);
   const requestsActive = location.pathname === "/channels/@me/requests";
 
   return (
     <aside
       aria-label="Navegação privada"
-      className="flex h-full w-60 shrink-0 flex-col border-r border-black/20 bg-sidebar select-none"
+      className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-sidebar select-none"
     >
-      <div className="flex h-12 items-center border-b border-white/5 px-2.5">
+      <div className="flex h-12 items-center border-b border-border px-2.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-input px-3 text-left text-[11px] font-semibold text-muted2 shadow-sm transition-colors hover:bg-hov hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+              className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-input px-3 text-left text-[11px] font-semibold text-muted2 shadow-sm transition-colors hover:bg-hov hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
               aria-label="Encontre ou comece uma conversa"
             >
               <Search className="h-3.5 w-3.5 shrink-0 text-faint" />
@@ -119,7 +123,7 @@ export function DMSidebar({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-60">
-            <DropdownMenuItem onSelect={() => navigate("/channels/@me")}>
+            <DropdownMenuItem onSelect={() => navigate("/channels/@me/friends")}>
               <Users className="h-4 w-4 text-faint" aria-hidden="true" />
               Amigos
             </DropdownMenuItem>
@@ -160,7 +164,7 @@ export function DMSidebar({
           icon={<Users />}
           label="Amigos"
           active={friendsActive}
-          onClick={() => navigate("/channels/@me")}
+          onClick={() => navigate("/channels/@me/friends")}
         />
         <PrivateNavItem
           icon={<Inbox />}
@@ -183,9 +187,20 @@ export function DMSidebar({
             onClick={() => navigate("/nexora-admin")}
           />
         )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className={cn("flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold hover:bg-hov hover:text-foreground", libraryActive ? "bg-act text-foreground" : "text-muted2")}>
+              <Library size={18} aria-hidden /> Biblioteca <ChevronDown size={14} aria-hidden className="ml-auto text-faint" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-56">
+            <DropdownMenuItem onSelect={() => navigate("/channels/@me/saved")}><Bookmark aria-hidden />Mensagens salvas</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate("/channels/@me/search")}><Search aria-hidden />Busca global</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </nav>
 
-      <div className="flex min-h-0 flex-1 flex-col border-t border-white/5">
+      <div className="flex min-h-0 flex-1 flex-col border-t border-border">
         <div className="flex h-9 shrink-0 items-center justify-between px-3.5 pt-1">
           <span className="text-[11px] font-semibold text-faint">
             Mensagens diretas

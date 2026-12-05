@@ -55,17 +55,21 @@ export const threadRouter = createRouter({
   list: authedQuery
     .input(z.object({ channelId: z.number(), includeArchived: z.boolean().optional() }))
     .query(async ({ ctx, input }) => {
-      await requireChannelAccess(ctx.user.id, input.channelId);
+      const { perms } = await requireChannelAccess(ctx.user.id, input.channelId);
       const db = getDb();
       const conditions = [eq(schema.threads.channelId, input.channelId)];
       if (!input.includeArchived)
         conditions.push(isNull(schema.threads.archivedAt));
-      return db
+      const threads = await db
         .select()
         .from(schema.threads)
         .where(and(...conditions))
         .orderBy(desc(schema.threads.createdAt))
         .limit(100);
+      return threads.map(thread => ({
+        ...thread,
+        canArchive: thread.createdById === ctx.user.id || perms.has("MANAGE_MESSAGES"),
+      }));
     }),
 
   archive: authedQuery
