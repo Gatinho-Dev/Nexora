@@ -39,8 +39,7 @@ export default defineConfig({
           if (!id.includes("node_modules")) return undefined;
           if (/[\\/]node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id))
             return "react-vendor";
-          if (/[\\/]node_modules[\\/](@radix-ui|lucide-react|sonner|cmdk)[\\/]/.test(id))
-            return "ui-vendor";
+          if (id.includes("/lucide-react/")) return "icons";
           return undefined;
         },
       },

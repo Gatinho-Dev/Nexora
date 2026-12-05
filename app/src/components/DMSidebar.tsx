@@ -1,3 +1,4 @@
+import { useActivitySummaries } from "@/hooks/useActivitySummaries";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useMemo, useState } from "react";
 import {
@@ -89,14 +90,7 @@ export function DMSidebar({
     ],
     [conversations.data]
   );
-  const activitySummaries = trpc.integrations.presenceSummary.useQuery(
-    { userIds: directUserIds },
-    {
-      enabled: directUserIds.length > 0,
-      staleTime: 30_000,
-      refetchInterval: 60_000,
-    }
-  );
+  const activitySummaries = useActivitySummaries(directUserIds);
   const directMessageCount = pinned.length + recent.length;
   const officialActive = location.pathname === "/channels/@me/official";
   const friendsActive =
@@ -262,7 +256,7 @@ export function DMSidebar({
                   activeConversationId={activeConversationId}
                   officialActive={officialActive}
                   acceptedFriendIds={acceptedFriendIds}
-                  activitySummaries={activitySummaries.data}
+                  activitySummaries={activitySummaries}
                   onOpenProfile={onOpenProfile}
                 />
               )}
@@ -272,7 +266,7 @@ export function DMSidebar({
                 activeConversationId={activeConversationId}
                 officialActive={officialActive}
                 acceptedFriendIds={acceptedFriendIds}
-                activitySummaries={activitySummaries.data}
+                activitySummaries={activitySummaries}
                 onOpenProfile={onOpenProfile}
               />
             </>

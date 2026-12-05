@@ -60,6 +60,10 @@ export function serveStaticFiles(app: App) {
   const SPA_ROUTES = [
     "/login",
     "/register",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email",
+    "/live",
     "/companion",
     "/mobile-camera",
     "/explore",
@@ -74,6 +78,7 @@ export function serveStaticFiles(app: App) {
     "/nexora-admin",
   ];
 
+  const indexHtml = fs.readFileSync(path.join(distPath, "index.html"), "utf-8");
   app.notFound((c) => {
     const accept = c.req.header("accept") ?? "";
     if (!accept.includes("text/html")) {
@@ -91,9 +96,7 @@ export function serveStaticFiles(app: App) {
     const isSpaRoute =
       pathname === "/" ||
       SPA_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`));
-    const indexPath = path.resolve(distPath, "index.html");
-    const content = fs.readFileSync(indexPath, "utf-8");
     // Navegação legítima do app: 200. URL inexistente: 404 (fim do soft 404).
-    return c.html(content, isSpaRoute ? 200 : 404);
+    return c.html(indexHtml, isSpaRoute ? 200 : 404);
   });
 }

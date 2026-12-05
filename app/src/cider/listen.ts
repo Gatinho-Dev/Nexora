@@ -19,6 +19,7 @@
  */
 
 import { create } from "zustand";
+import { LISTEN_SESSION_KEY } from "./sessionKey";
 
 import { CiderListen } from "@contracts/constants";
 import type {
@@ -156,20 +157,10 @@ let reconnecting = false;
 /** Evita pedir a mesma retomada duas vezes (montagem + socket abrindo). */
 let lastResumeAt = 0;
 
-/**
- * Chave da sessão guardada.
- *
- * `sessionStorage`, e não `localStorage`: a sessão pertence à **aba**. Guardá-la
- * no armazenamento do navegador faria uma segunda aba "retomar" a mesma sessão,
- * virando duas conexões disputando a mesma vaga — e o reload, que é o caso que
- * importa aqui, preserva o `sessionStorage`.
- */
-const STORAGE_KEY = "cider:listen";
-
 function rememberSession(session: ListenSessionView): void {
   try {
     window.sessionStorage.setItem(
-      STORAGE_KEY,
+      LISTEN_SESSION_KEY,
       serializeListenSession({
         code: session.code,
         role: session.me.role,
@@ -184,7 +175,7 @@ function rememberSession(session: ListenSessionView): void {
 
 function forgetStoredSession(): void {
   try {
-    window.sessionStorage.removeItem(STORAGE_KEY);
+    window.sessionStorage.removeItem(LISTEN_SESSION_KEY);
   } catch {
     // Nada a limpar.
   }
@@ -192,7 +183,7 @@ function forgetStoredSession(): void {
 
 function readStoredSession(): StoredListenSession | null {
   try {
-    return parseListenSession(window.sessionStorage.getItem(STORAGE_KEY));
+    return parseListenSession(window.sessionStorage.getItem(LISTEN_SESSION_KEY));
   } catch {
     return null;
   }

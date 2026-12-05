@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
+  ArrowLeft,
   Ban,
   Check,
   MessageSquare,
@@ -18,6 +19,7 @@ import { trpc } from "@/providers/trpc";
 import { useAppStore } from "@/store/useAppStore";
 import { Avatar } from "./Avatar";
 import { RichPresenceInline } from "./profile/RichPresenceInline";
+import { useActivitySummaries } from "@/hooks/useActivitySummaries";
 import { usePrimaryActivity } from "@/hooks/usePrimaryActivity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +39,6 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "online", label: "Online" },
   { id: "pending", label: "Pendentes" },
   { id: "blocked", label: "Bloqueados" },
-  { id: "add", label: "Adicionar amigo" },
 ];
 
 export function FriendsPanel({
@@ -88,30 +89,29 @@ export function FriendsPanel({
     onError: error => toast.error(error.message),
   });
 
-  const all = friends.data ?? [];
-  const accepted = all.filter(friend => friend.status === "ACCEPTED");
-  const acceptedIds = useMemo(
+  const { accepted, pending, blocked } = useMemo(() => {
+    const all = friends.data ?? [];
+    return {
+      accepted: all.filter(friend => friend.status === "ACCEPTED"),
+      pending: all.filter(friend => friend.status === "PENDING"),
+      blocked: all.filter(friend => friend.status === "BLOCKED"),
+    };
+  }, [friends.data]);
+  const online = useMemo(
     () =>
-      (friends.data ?? [])
-        .filter(friend => friend.status === "ACCEPTED")
-        .map(friend => friend.user.id),
-    [friends.data]
+      accepted.filter(friend => {
+        const status = presence[friend.user.id] ?? friend.user.status;
+        return status && status !== "offline" && status !== "invisible";
+      }),
+    [accepted, presence]
   );
-  const activitySummaries = trpc.integrations.presenceSummary.useQuery(
-    { userIds: acceptedIds },
-    {
-      enabled: acceptedIds.length > 0,
-      staleTime: 30_000,
-      refetchInterval: 60_000,
-    }
+  const acceptedIds = useMemo(
+    () => accepted.map(friend => friend.user.id),
+    [accepted]
   );
-  const online = accepted.filter(
-    friend =>
-      (presence[friend.user.id] ?? friend.user.status ?? "offline") !==
-      "offline"
+  const activitySummaries = useActivitySummaries(
+    tab === "online" || tab === "all" ? acceptedIds : []
   );
-  const pending = all.filter(friend => friend.status === "PENDING");
-  const blocked = all.filter(friend => friend.status === "BLOCKED");
   const incomingCount = pending.filter(
     friend => friend.direction === "incoming"
   ).length;
@@ -166,44 +166,74 @@ export function FriendsPanel({
 
   return (
     <main className="flex min-w-0 flex-1 flex-col bg-chat text-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-2 overflow-x-auto border-b border-black/20 px-4">
-        <nav
-          aria-label="Categorias de amigos"
-          className="flex min-w-0 flex-1 items-center gap-1"
-        >
-          {tabs.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={cn(
-                "relative shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                tab === item.id
-                  ? item.id === "add"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-act text-foreground"
-                  : item.id === "add"
-                    ? "text-primary hover:bg-primary/10"
-                    : "text-muted2 hover:bg-hov hover:text-foreground"
-              )}
+      <header className="shrink-0 border-b border-border bg-chat">
+        <div className="mx-auto max-w-4xl px-4 pt-4 sm:px-8 sm:pt-7">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1">
+              <Link
+                to="/channels/@me"
+                aria-label="Voltar para mensagens"
+                className="-ml-2 grid size-11 place-items-center rounded-lg text-muted2 hover:bg-hov focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+              >
+                <ArrowLeft className="size-5" aria-hidden />
+              </Link>
+              <h1 className="text-2xl font-bold tracking-tight">Amigos</h1>
+            </div>
+            <Button
+              onClick={() => {
+                setSearch("");
+                setTab("add");
+              }}
+              aria-pressed={tab === "add"}
+              className="min-h-11 rounded-xl px-3 sm:px-4"
             >
-              {item.label}
-              {item.id === "pending" && incomingCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-mention-badge px-1.5 py-0.5 text-[10px] font-bold text-white">
-                  {incomingCount}
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
+              <UserPlus aria-hidden /> Adicionar amigo
+            </Button>
+          </div>
+          <nav
+            aria-label="Categorias de amigos"
+            className="mt-3 flex gap-2 overflow-x-auto sm:gap-4"
+          >
+            {tabs.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={tab === item.id}
+                onClick={() => {
+                  setTab(item.id);
+                  setSearch("");
+                }}
+                className={cn(
+                  "flex min-h-11 shrink-0 items-center gap-1 border-b-2 px-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  tab === item.id
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted2 hover:text-foreground"
+                )}
+              >
+                {item.label}
+                {item.id === "pending" && incomingCount > 0 && (
+                  <span className="rounded-full bg-primary/10 px-1.5 text-xs tabular-nums text-primary">
+                    {incomingCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+        </div>
       </header>
 
       {tab === "add" ? (
-        <AddFriend onDone={() => setTab("pending")} />
+        <AddFriend
+          onDone={status => {
+            setSearch("");
+            setTab(status === "ACCEPTED" ? "all" : "pending");
+            void refresh();
+          }}
+        />
       ) : (
         <div className="flex min-h-0 flex-1">
-          <section className="min-w-0 flex-1 overflow-y-auto p-6">
-            <label className="relative mx-auto block max-w-2xl">
+          <section className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7">
+            <label className="relative mx-auto block max-w-[52rem]">
               <span className="sr-only">Buscar amigos</span>
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted2"
@@ -213,7 +243,7 @@ export function FriendsPanel({
                 value={search}
                 onChange={event => setSearch(event.target.value)}
                 placeholder="Buscar por nome ou usuário"
-                className="h-10 border-border bg-input pl-9 pr-9 text-sm"
+                className="h-11 border-border bg-input pl-9 pr-9 text-sm"
               />
               {search && (
                 <button
@@ -227,15 +257,21 @@ export function FriendsPanel({
               )}
             </label>
 
-            <div className="mx-auto mt-5 max-w-2xl">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-faint">
-                {tabs.find(item => item.id === tab)?.label} ·{" "}
-                {visibleFriends.length}
+            <div className="mx-auto mt-5 max-w-[52rem]">
+              <p className="mb-2 text-sm font-semibold text-muted2">
+                {search.trim()
+                  ? "Resultados"
+                  : tabs.find(item => item.id === tab)?.label}
+                {friends.data && (
+                  <span className="ml-2 font-normal tabular-nums">
+                    {visibleFriends.length}
+                  </span>
+                )}
               </p>
 
               {friends.isLoading ? (
                 <FriendListSkeleton />
-              ) : friends.isError ? (
+              ) : friends.isError && !friends.data ? (
                 <EmptyFriends
                   title="Não foi possível carregar seus amigos"
                   description="Confira a conexão e tente novamente."
@@ -251,9 +287,11 @@ export function FriendsPanel({
                 />
               ) : visibleFriends.length === 0 ? (
                 <EmptyFriends
-                  title={search ? "Nenhum resultado" : emptyCopy(tab).title}
+                  title={
+                    search.trim() ? "Nenhum resultado" : emptyCopy(tab).title
+                  }
                   description={
-                    search
+                    search.trim()
                       ? `Nenhum amigo corresponde a “${search}”.`
                       : emptyCopy(tab).description
                   }
@@ -265,7 +303,7 @@ export function FriendsPanel({
                       key={friend.friendshipId}
                       friend={friend}
                       initialActivity={
-                        activitySummaries.data?.[friend.user.id] ?? null
+                        activitySummaries[friend.user.id] ?? null
                       }
                       pending={actionPending}
                       onOpenProfile={onOpenProfile}
@@ -339,6 +377,7 @@ function FriendRow({
           src={friend.user.avatar}
           size="md"
           showStatus
+          initialStatus={friend.user.status}
         />
       </button>
       <button
@@ -474,33 +513,37 @@ function FriendRow({
   );
 }
 
-function AddFriend({ onDone }: { onDone: () => void }) {
+function AddFriend({
+  onDone,
+}: {
+  onDone: (status: "PENDING" | "ACCEPTED") => void;
+}) {
   const inputId = useId();
   const [username, setUsername] = useState("");
   const sendRequest = trpc.friend.sendRequest.useMutation({
     onSuccess: result => {
       toast.success(
         result.status === "ACCEPTED"
-          ? "Vocês já são amigos na Nexora."
+          ? "Pedido aceito. Vocês agora são amigos."
           : "Pedido de amizade enviado."
       );
       setUsername("");
-      onDone();
+      onDone(result.status);
     },
     onError: error => toast.error(error.message),
   });
 
   return (
     <section className="flex-1 overflow-y-auto px-5 py-8 md:px-8">
-      <div className="max-w-xl">
+      <div className="mx-auto max-w-[52rem]">
         <div className="flex items-start gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
             <UserPlus className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-foreground">
-              Adicionar amigo
-            </h1>
+            <h2 className="text-lg font-bold text-foreground">
+              Enviar pedido de amizade
+            </h2>
             <p className="mt-1 text-sm leading-relaxed text-muted2">
               Envie um pedido usando o nome de usuário exato da pessoa.
             </p>
@@ -511,7 +554,8 @@ function AddFriend({ onDone }: { onDone: () => void }) {
           onSubmit={event => {
             event.preventDefault();
             const value = username.trim();
-            if (value) sendRequest.mutate({ username: value });
+            if (value && !sendRequest.isPending)
+              sendRequest.mutate({ username: value });
           }}
         >
           <label

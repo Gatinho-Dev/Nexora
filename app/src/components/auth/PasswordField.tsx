@@ -30,8 +30,9 @@ export function PasswordField({
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy =
-    [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") ||
-    undefined;
+    [hint && !error ? hintId : null, error ? errorId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   return (
     <div className="space-y-1.5">
@@ -48,6 +49,7 @@ export function PasswordField({
           ref={inputRef}
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
+          maxLength={autoComplete === "new-password" ? 128 : undefined}
           value={value}
           onChange={event => onChange(event.target.value)}
           disabled={disabled}
@@ -76,7 +78,11 @@ export function PasswordField({
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-red-400">
+        <p
+          id={errorId}
+          role="alert"
+          className="text-xs font-medium text-red-400"
+        >
           {error}
         </p>
       )}

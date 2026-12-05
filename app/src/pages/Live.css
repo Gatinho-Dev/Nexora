@@ -1,7 +1,6 @@
 /* ═══ Nexora Live — redesign ════════════════════════════════
    Reutiliza as variáveis do tema global (--background,
-   --foreground, --primary, --muted…) e classes .landing-* da
-   landing oficial. Dark/light seguem o tema ativo automaticamente.
+   --foreground, --primary, --muted…) na interface de salas. Dark/light seguem o tema ativo automaticamente.
    ══════════════════════════════════════════════════════════ */
 
 /* Tokens do tema global — convenção shadcn: canais HSL crus
@@ -299,6 +298,44 @@
   color: var(--live-fg);
 }
 
+/* O lobby e a preparação da sala também abrem por link direto. */
+.live-landing {
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+}
+.live-header { border-bottom: 1px solid var(--live-border); }
+.live-nav {
+  width: min(1200px, calc(100% - 32px));
+  margin-inline: auto;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.live-brand, .live-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.live-brand__icon { width: 28px; height: 28px; }
+.live-action {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+.live-action--large { min-height: 48px; }
+.live-action--secondary { border: 1px solid var(--live-border); color: var(--live-fg); }
+.live-action--primary { background: var(--live-primary); color: var(--live-primary-fg); }
+.live-action:disabled { opacity: .5; cursor: not-allowed; }
+.live-action:not(:disabled):hover { filter: brightness(1.08); }
+.live-action svg { width: 17px; height: 17px; }
+.live-skip { position: absolute; top: -5rem; left: 1rem; z-index: 20; }
+.live-skip:focus { top: .5rem; padding: 12px; background: var(--live-card); }
 /* ── Lobby ─────────────────────────────────────────────────── */
 .live-lobby {
   flex: 1;

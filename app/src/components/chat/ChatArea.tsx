@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/providers/trpc";
-import { TRPCError } from "@trpc/server";
 import { useAppStore, channelKey, dmKey } from "@/store/useAppStore";
 import { setCurrentView } from "@/lib/currentView";
 import { MessageItem } from "./MessageItem";
@@ -68,16 +67,15 @@ export function ChatArea({
   const key = channelId ? channelKey(channelId) : dmKey(conversationId!);
   const messages = useAppStore(s => s.messages[key]);
   const hasMore = useAppStore(s => s.hasMore[key] ?? false);
-  const typingMap = useAppStore(s => s.typing[key]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<Error | TRPCError | false>(false);
   const [reloadTick, setReloadTick] = useState(0);
+  const requestKey = `${key}:${targetMessageId ?? ""}:${reloadTick}`;
+  const [loaded, setLoaded] = useState<{ key: string; error?: Error } | null>(null);
+  const loading = loaded?.key !== requestKey;
+  const loadError = loaded?.error;
   const [newBelowCount, setNewBelowCount] = useState(0);
   const seenCountRef = useRef(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  const [, forceTick] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const setReplyingTo = useChatUIStore(s => s.setReplyingTo);
@@ -85,6 +83,7 @@ export function ChatArea({
   const unreadQuery = trpc.message.unread.useQuery(undefined, {
     refetchOnWindowFocus: false,
   });
+  const waitingForUnread = unreadQuery.isPending && !targetMessageId;
   const unreadState = channelId
     ? unreadQuery.data?.channelDetails[channelId]
     : unreadQuery.data?.conversationDetails[conversationId!];
@@ -132,7 +131,7 @@ export function ChatArea({
 
   // Load messages + track current view
   useEffect(() => {
-    if (!unreadQuery.isSuccess) return;
+    if (waitingForUnread) return;
     let cancelled = false;
     const initialUnreadMessageId = targetMessageId
       ? undefined
@@ -141,13 +140,6 @@ export function ChatArea({
     // Com alvo ou unread real, começamos no ponto; sem nenhum, no presente.
     stickToBottom.current = !anchorMessageId;
     seenCountRef.current = 0;
-    const timeout = setTimeout(() => {
-      if (!cancelled) {
-        setLoading(true);
-        setLoadError(false);
-        setNewBelowCount(0);
-      }
-    }, 0);
     setCurrentView({ channelId, conversationId });
     setReplyingTo(null);
     setEditing(null);
@@ -162,8 +154,10 @@ export function ChatArea({
       .then(res => {
         if (cancelled) return;
         useAppStore.getState().setMessages(key, res.messages, res.hasMore);
-        setLoading(false);
+        setLoaded({ key: requestKey });
+        setNewBelowCount(0);
         requestAnimationFrame(() => {
+          if (cancelled) return;
           if (targetMessageId) {
             document
               .getElementById(`msg-${targetMessageId}`)
@@ -182,18 +176,19 @@ export function ChatArea({
       })
       .catch(err => {
         if (!cancelled) {
-          setLoadError(err);
-          setLoading(false);
+          const error = err instanceof Error
+            ? err
+            : new Error("Verifique sua conexão e tente novamente.");
+          setLoaded({ key: requestKey, error });
         }
       });
 
     return () => {
-      clearTimeout(timeout);
       cancelled = true;
       setCurrentView({});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channelId, conversationId, reloadTick, unreadQuery.isSuccess, targetMessageId]);
+  }, [channelId, conversationId, requestKey, waitingForUnread, targetMessageId]);
 
   // Uma conversa em segundo plano continua não lida até voltar ao foco. Só
   // marcamos como lida se o usuário já estava no presente do histórico.
@@ -222,15 +217,6 @@ export function ChatArea({
       );
     };
   }, [key, markReadThrough]);
-
-  // Typing indicator expiry tick
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setNow(Date.now());
-      forceTick(t => t + 1);
-    }, 2000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Auto-scroll on new messages when near bottom
   useEffect(() => {
@@ -312,12 +298,6 @@ export function ChatArea({
     }
   }, []);
 
-  const typingUsers = useMemo(() => {
-    return Object.entries(typingMap ?? {})
-      .filter(([userId, entry]) => entry.until > now && Number(userId) !== myId)
-      .map(([, entry]) => entry.name);
-  }, [typingMap, myId, now]);
-
   // Barra fixa logo abaixo do header, alimentada pelo read state do backend.
   const unreadBar = useMemo(() => {
     if (!visibleUnreadState) return null;
@@ -377,11 +357,10 @@ export function ChatArea({
                 Não foi possível carregar as mensagens
               </h3>
               <p className="text-sm text-muted2 mb-4">
-                {loadError instanceof TRPCError ? loadError.message : loadError instanceof Error ? loadError.message : "Verifique sua conexão e tente novamente."}
+                {loadError.message || "Verifique sua conexão e tente novamente."}
               </p>
               <button
                 onClick={() => {
-                  setLoading(true);
                   setReloadTick(t => t + 1);
                 }}
                 className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
@@ -467,30 +446,7 @@ export function ChatArea({
         <ReadReceipts messageId={lastOwnMessageId} />
       )}
 
-      {/* Typing Indicator Bar */}
-      <div className="h-5 px-4 text-xs font-medium text-muted2 flex items-center select-none">
-        {typingUsers.length === 1 && (
-          <span className="flex items-center gap-1.5 text-muted2">
-            <NexoraOrb state="listening" size={20} label="Alguém está digitando" />
-            <strong className="text-primary">{typingUsers[0]}</strong> está
-            digitando...
-          </span>
-        )}
-        {typingUsers.length === 2 && (
-          <span className="flex items-center gap-1.5 text-muted2">
-            <NexoraOrb state="listening" size={20} label="Duas pessoas estão digitando" />
-            <strong className="text-primary">{typingUsers[0]}</strong> e{" "}
-            <strong className="text-primary">{typingUsers[1]}</strong> estão
-            digitando...
-          </span>
-        )}
-        {typingUsers.length > 2 && (
-          <span className="flex items-center gap-1.5 text-muted2">
-            <NexoraOrb state="listening" size={20} label="Várias pessoas estão digitando" />
-            Várias pessoas estão digitando na Nexora...
-          </span>
-        )}
-      </div>
+      <TypingIndicator key={key} roomKey={key} myId={myId} />
 
       <MessageInput
         channelId={channelId}
@@ -501,6 +457,52 @@ export function ChatArea({
         disabled={sendDisabled}
       />
     </main>
+  );
+}
+
+function TypingIndicator({ roomKey, myId }: { roomKey: string; myId: number }) {
+  const entries = useAppStore(state => state.typing[roomKey]);
+  const [typingUsers, setTypingUsers] = useState<string[]>([]);
+  useEffect(() => {
+    let timer: number;
+    const refresh = () => {
+      const now = Date.now();
+      const active = Object.entries(entries ?? {}).filter(
+        ([id, entry]) => Number(id) !== myId && entry.until > now
+      );
+      setTypingUsers(active.map(([, entry]) => entry.name));
+      if (active.length) {
+        const nextExpiry = Math.min(...active.map(([, entry]) => entry.until));
+        timer = window.setTimeout(refresh, nextExpiry - now);
+      }
+    };
+    timer = window.setTimeout(refresh, 0);
+    return () => window.clearTimeout(timer);
+  }, [entries, myId]);
+  return (
+    <div className="h-5 px-4 text-xs font-medium text-muted2 flex items-center select-none">
+      {typingUsers.length === 1 && (
+        <span className="flex items-center gap-1.5 text-muted2">
+          <NexoraOrb state="listening" size={20} label="Alguém está digitando" />
+          <strong className="text-primary">{typingUsers[0]}</strong> está
+          digitando...
+        </span>
+      )}
+      {typingUsers.length === 2 && (
+        <span className="flex items-center gap-1.5 text-muted2">
+          <NexoraOrb state="listening" size={20} label="Duas pessoas estão digitando" />
+          <strong className="text-primary">{typingUsers[0]}</strong> e{" "}
+          <strong className="text-primary">{typingUsers[1]}</strong> estão
+          digitando...
+        </span>
+      )}
+      {typingUsers.length > 2 && (
+        <span className="flex items-center gap-1.5 text-muted2">
+          <NexoraOrb state="listening" size={20} label="Várias pessoas estão digitando" />
+          Várias pessoas estão digitando na Nexora...
+        </span>
+      )}
+    </div>
   );
 }
 

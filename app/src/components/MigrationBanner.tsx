@@ -7,10 +7,15 @@ const NEW_SITE_HOST = "nexorachat.cloud";
  * acesso já é pelo domínio novo).
  */
 export function MigrationBanner({ fixed = false }: { fixed?: boolean }) {
-  // Já está no domínio novo (ou subdomínio dele)? Não há nada a avisar.
+  const host = typeof window === "undefined" ? "" : window.location.hostname;
   if (
-    typeof window !== "undefined" &&
-    window.location.hostname === NEW_SITE_HOST
+    !host ||
+    import.meta.env.DEV ||
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "[::1]" ||
+    host === NEW_SITE_HOST ||
+    host.endsWith(`.${NEW_SITE_HOST}`)
   ) {
     return null;
   }
@@ -19,18 +24,18 @@ export function MigrationBanner({ fixed = false }: { fixed?: boolean }) {
     <div
       role="alert"
       aria-live="polite"
-      className={
-        fixed
-          ? "fixed inset-x-0 top-0 z-[65]"
-          : "shrink-0"
-      }
+      className={fixed ? "fixed inset-x-0 top-0 z-[65]" : "shrink-0"}
     >
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 px-3 py-2 text-center text-[#1a1300] shadow-lg sm:px-5"
-        style={fixed ? { paddingTop: "max(8px, env(safe-area-inset-top))" } : undefined}
+      <div
+        className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 px-3 py-2 text-center text-[#1a1300] shadow-lg sm:px-5"
+        style={
+          fixed
+            ? { paddingTop: "max(8px, env(safe-area-inset-top))" }
+            : undefined
+        }
       >
         <p className="min-w-0 text-xs font-semibold sm:text-sm">
-          ⚠️ <strong>Aviso importante:</strong> No dia <strong>30 de agosto</strong>, os servidores do domínio antigo do Nexora serão desligados. Depois disso, o Nexora ficará disponível somente em{" "}
-          <strong>nexorachat.cloud</strong>.
+          O endereço atual do Nexora é <strong>nexorachat.cloud</strong>.
         </p>
         <a
           href={NEW_SITE_URL}

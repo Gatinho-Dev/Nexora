@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { skipToken } from "@tanstack/react-query";
 import { useNavigate, useParams, useOutletContext } from "react-router";
 import { trpc } from "@/providers/trpc";
 import { useAppStore } from "@/store/useAppStore";
@@ -27,6 +28,7 @@ export function ServerChannel() {
   const { onOpenContextMenu, onOpenProfile } =
     useOutletContext<AppOutletContext>();
   const serverId = Number(params.serverId);
+  const validServerId = Number.isSafeInteger(serverId) && serverId > 0;
   const channelIdParam = params.channelId ?? "first";
   const me = trpc.auth.me.useQuery().data;
   const membersOpen = useAppStore(s => s.membersOpen);
@@ -42,24 +44,22 @@ export function ServerChannel() {
   });
   const myServers = trpc.server.list.useQuery();
   const [followServerId, setFollowServerId] = useState<number | null>(null);
-  const followTargetChannels =
-    followServerId != null
-      ? trpc.server.get.useQuery(
-          { serverId: followServerId },
-          { enabled: followServerId != null }
-        ).data?.channels.filter(c =>
-            ["TEXT", "ANNOUNCEMENT", "FORUM", "MEDIA"].includes(c.type)
-          ) ?? []
-      : [];
+  const followTarget = trpc.server.get.useQuery(
+    followOpen && followServerId !== null
+      ? { serverId: followServerId }
+      : skipToken
+  );
+  const followTargetChannels = followTarget.data?.channels.filter(c =>
+    ["TEXT", "ANNOUNCEMENT", "FORUM", "MEDIA"].includes(c.type)
+  ) ?? [];
   const [followChannelId, setFollowChannelId] = useState<number | null>(null);
 
 
   const details = trpc.server.get.useQuery(
     { serverId },
     {
-      enabled: Number.isFinite(serverId) && serverId > 0,
+      enabled: validServerId,
       retry: false,
-      placeholderData: prev => prev,
     }
   );
 
@@ -90,15 +90,15 @@ export function ServerChannel() {
     }
   }, [channelIdParam, details.data, navigate, serverId]);
 
-  if (details.error) {
+  if (!validServerId || details.error) {
     return (
       <div className="flex flex-1 items-center justify-center bg-chat text-foreground">
         <div className="text-center p-6 rounded-xl bg-sidebar border border-black/20 shadow-xl max-w-sm">
           <p className="text-lg font-bold text-foreground">
-            Comunidade não encontrada
+            Não foi possível abrir a comunidade
           </p>
           <p className="mt-1 text-xs text-muted2">
-            Você não é membro desta comunidade na Nexora ou ela foi movida.
+            Confira sua conexão e se você ainda tem acesso a esta comunidade.
           </p>
           <button
             onClick={() => navigate("/channels/@me")}

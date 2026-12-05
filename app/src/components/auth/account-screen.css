@@ -1,0 +1,112 @@
+.account-screen {
+  color-scheme: dark;
+  height: 100dvh;
+  overflow: auto;
+  color: #f5f5fb;
+  background: #101117;
+  display: flex;
+  flex-direction: column;
+}
+.account-stage {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  padding: clamp(20px, 5vw, 64px) 16px max(24px, env(safe-area-inset-bottom));
+}
+.account-panel {
+  width: min(100%, 448px);
+  min-width: 0;
+  padding: clamp(22px, 4vw, 40px);
+  border: 1px solid #32333f;
+  border-radius: 20px;
+  background: #191a22;
+  overflow-wrap: anywhere;
+  --muted2: #b7b9c8;
+  --faint: #a7a9ba;
+}
+.account-brand {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  min-height: 44px;
+  margin: -8px 0 20px;
+}
+.account-panel header {
+  margin-bottom: 24px;
+}
+.account-panel h1 {
+  font-size: clamp(26px, 5vw, 32px);
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  line-height: 1.17;
+}
+.account-panel p {
+  line-height: 1.5;
+}
+.account-panel label {
+  color: #e5e5ef;
+  font-size: 14px;
+  font-weight: 560;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.account-panel input:not([type="hidden"]) {
+  border: 1px solid #575966;
+  border-radius: 8px;
+  background: #121319;
+  color: #f5f5fb;
+  font-size: 16px;
+}
+.account-panel input::placeholder {
+  color: #a2a4b5;
+}
+.account-panel input[aria-invalid="true"] {
+  border-color: #f08c94;
+}
+.account-panel :is(input, button, a):focus-visible {
+  outline: 2px solid #a4adff;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.account-panel a:not([data-slot="button"], .account-brand) {
+  color: #afb8ff;
+  text-underline-offset: 3px;
+}
+.account-panel a:hover {
+  text-decoration: underline;
+}
+.account-panel [data-variant="default"] {
+  background: #535fdd;
+  border-radius: 8px;
+  color: white;
+}
+.account-panel [data-variant="default"]:hover {
+  background: #4552c8;
+}
+.account-panel [data-variant="outline"] {
+  background: transparent;
+  border: 1px solid #555763;
+  color: #f0f0f6;
+}
+.account-panel [data-variant="outline"]:hover {
+  background: #242632;
+}
+.account-panel .text-muted2 {
+  color: #b7b9c8;
+}
+.account-panel .text-faint {
+  color: #a7a9ba;
+}
+@media (max-width: 480px) {
+  .account-screen {
+    background: #191a22;
+  }
+  .account-stage {
+    align-items: start;
+    padding: 24px 22px max(36px, env(safe-area-inset-bottom));
+  }
+  .account-panel {
+    padding: 0;
+    border: 0;
+  }
+}
