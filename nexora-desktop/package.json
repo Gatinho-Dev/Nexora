@@ -2,7 +2,7 @@
   "name": "nexora-desktop",
   "productName": "Nexora Desktop",
   "desktopName": "nexora-desktop.desktop",
-  "version": "0.1.4",
+  "version": "0.1.6",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "build:electron": "tsc -p tsconfig.electron.json",
     "build": "npm run build:electron && vite build",
     "test": "npm run build:electron && node --test tests/*.test.cjs",
-    "package:linux": "npm run build && electron-builder --linux deb rpm AppImage --publish never"
+    "package:linux": "npm run build && electron-builder --linux deb rpm AppImage --publish never",
+    "package:windows": "npm run build && electron-builder --win nsis --x64 --publish never"
   },
   "build": {
     "appId": "cloud.nexorachat.desktop",
@@ -47,6 +48,12 @@
       "category": "Network",
       "icon": "resources/icon.png",
       "maintainer": "Nexora"
+    },
+    "win": {
+      "icon": "resources/icon.png"
+    },
+    "toolsets": {
+      "wine": "1.0.1"
     }
   },
   "dependencies": {
