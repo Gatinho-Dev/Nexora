@@ -123,9 +123,10 @@ export function ChannelSidebar({
     }
   };
 
+  const utils = trpc.useUtils();
   const leaveServer = trpc.server.leave.useMutation({
     onSuccess: () => {
-      trpc.useUtils().server.list.invalidate();
+      void utils.server.list.invalidate();
       navigate("/channels/@me");
     },
     onError: e => toast.error(e.message),
@@ -134,7 +135,7 @@ export function ChannelSidebar({
   return (
     <aside
       aria-label="Canais da comunidade"
-      className="w-60 shrink-0 bg-sidebar flex flex-col h-full border-r border-black/20 select-none"
+      className="w-60 shrink-0 bg-sidebar flex flex-col h-full border-r border-border select-none"
     >
       {/* Server Header Dropdown */}
       <DropdownMenu>
@@ -146,17 +147,17 @@ export function ChannelSidebar({
             <ServerHeader server={server} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-56 bg-popover text-popover-foreground border-black/20 shadow-xl">
+        <DropdownMenuContent className="w-56 bg-popover text-popover-foreground border-border shadow-xl">
           <DropdownMenuItem
             onClick={() => setInviteOpen(true)}
-            className="hover:bg-white/10 cursor-pointer"
+            className="hover:bg-hov cursor-pointer"
           >
             <UserPlus className="h-4 w-4 mr-2 text-[#5865F2]" /> Convidar
             pessoas
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => setEventsOpen(true)}
-            className="hover:bg-white/10 cursor-pointer"
+            className="hover:bg-hov cursor-pointer"
           >
             <CalendarClock className="h-4 w-4 mr-2 text-muted2" /> Eventos
           </DropdownMenuItem>
@@ -165,7 +166,7 @@ export function ChannelSidebar({
               onClick={() => setSettingsOpen(true)}
               onMouseEnter={preloadServerSettingsModal}
               onFocus={preloadServerSettingsModal}
-              className="hover:bg-white/10 cursor-pointer"
+              className="hover:bg-hov cursor-pointer"
             >
               <Settings className="h-4 w-4 mr-2 text-muted2" /> Configurações
               do servidor
@@ -174,12 +175,12 @@ export function ChannelSidebar({
           {canManageChannels && (
             <DropdownMenuItem
               onClick={() => setCreateChannelOpen(true)}
-              className="hover:bg-white/10 cursor-pointer"
+              className="hover:bg-hov cursor-pointer"
             >
               <Plus className="h-4 w-4 mr-2 text-muted2" /> Criar canal
             </DropdownMenuItem>
           )}
-          <DropdownMenuSeparator className="bg-white/10" />
+          <DropdownMenuSeparator className="bg-border" />
           <DropdownMenuItem
             onClick={() => setServerReportOpen(true)}
             className="text-red-400 focus:text-red-300 hover:bg-red-500/10 cursor-pointer"
@@ -188,7 +189,7 @@ export function ChannelSidebar({
           </DropdownMenuItem>
           {!isOwner && (
             <>
-              <DropdownMenuSeparator className="bg-white/10" />
+              <DropdownMenuSeparator className="bg-border" />
               <DropdownMenuItem
                 className="text-red-400 focus:text-red-300 hover:bg-red-500/10 cursor-pointer"
                 onClick={() => {

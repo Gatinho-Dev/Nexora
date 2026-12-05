@@ -23,7 +23,7 @@ export function OfficialIdentity({ compact = false, className }: OfficialIdentit
       </div>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className={cn("truncate font-semibold text-white", compact ? "text-xs" : "text-sm")}>
+          <span className={cn("truncate font-semibold text-foreground", compact ? "text-xs" : "text-sm")}>
             Nexora
           </span>
           <Tooltip>
@@ -40,7 +40,7 @@ export function OfficialIdentity({ compact = false, className }: OfficialIdentit
           </Tooltip>
         </div>
         {!compact && (
-          <p className="truncate text-[11px] text-[#aeb4be]">Comunicados da plataforma</p>
+          <p className="truncate text-[11px] text-muted2">Comunicados da plataforma</p>
         )}
       </div>
     </div>

@@ -166,7 +166,7 @@ export function FriendsPanel({
 
   return (
     <main className="flex min-w-0 flex-1 flex-col bg-chat text-foreground">
-      <header className="shrink-0 border-b border-border bg-chat">
+      <header className="shrink-0 border-b border-border bg-panel">
         <div className="mx-auto max-w-4xl px-4 pt-4 sm:px-8 sm:pt-7">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1">
@@ -177,6 +177,7 @@ export function FriendsPanel({
               >
                 <ArrowLeft className="size-5" aria-hidden />
               </Link>
+              <span className="mr-2 hidden size-11 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary md:grid"><Users size={21} aria-hidden /></span>
               <h1 className="text-2xl font-bold tracking-tight">Amigos</h1>
             </div>
             <Button

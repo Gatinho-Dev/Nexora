@@ -34,6 +34,7 @@ import {
   X,
   MoreHorizontal,
   Copy,
+  Bookmark,
   Play,
   Pin,
   Flag,
@@ -70,6 +71,15 @@ import {
 } from "@/components/ui/tooltip";
 
 const QUICK_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🔥", "🎉", "👀"];
+
+async function copyValue(value: string, success: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.success(success);
+  } catch {
+    toast.error("O navegador não permitiu copiar.");
+  }
+}
 
 function formatTime(date: string | Date) {
   const d = new Date(date);
@@ -129,6 +139,14 @@ function MessageItemBase({
   };
   const [threadDialog, setThreadDialog] = useState(false);
   const utils = trpc.useUtils();
+  const save = trpc.advanced.messages.save.useMutation({
+    onSuccess: () => {
+      toast.success("Mensagem salva na biblioteca.");
+      void utils.advanced.messages.saved.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+  const saveMessage = () => save.mutate({ messageId: message.id });
   const createThread = trpc.threads.create.useMutation({
     onSuccess: data => {
       utils.threads.list.invalidate({ channelId: message.channelId ?? 0 });
@@ -156,6 +174,20 @@ function MessageItemBase({
       toast.success("Mensagem fixada.");
     },
     onError: error => toast.error(error.message),
+  });
+
+  const edit = trpc.message.edit.useMutation({
+    onSuccess: () => setEditing(null),
+    onError: e => toast.error(e.message),
+  });
+  const del = trpc.message.delete.useMutation({
+    onError: e => toast.error(e.message),
+  });
+  const addReaction = trpc.message.addReaction.useMutation({
+    onError: e => toast.error(e.message),
+  });
+  const removeReaction = trpc.message.removeReaction.useMutation({
+    onError: e => toast.error(e.message),
   });
 
   const isMine = message.authorId === myId;
@@ -213,20 +245,6 @@ function MessageItemBase({
     );
   }
 
-  const edit = trpc.message.edit.useMutation({
-    onSuccess: () => setEditing(null),
-    onError: e => toast.error(e.message),
-  });
-  const del = trpc.message.delete.useMutation({
-    onError: e => toast.error(e.message),
-  });
-  const addReaction = trpc.message.addReaction.useMutation({
-    onError: e => toast.error(e.message),
-  });
-  const removeReaction = trpc.message.removeReaction.useMutation({
-    onError: e => toast.error(e.message),
-  });
-
   const toggleReaction = (emoji: string) => {
     const existing = message.reactions.find(r => r.emoji === emoji);
     if (existing?.userIds.includes(myId)) {
@@ -236,14 +254,12 @@ function MessageItemBase({
     }
   };
 
-  const copyText = () => {
-    navigator.clipboard.writeText(message.content);
-    toast.success("Texto copiado!");
-  };
-
-  const copyId = () => {
-    navigator.clipboard.writeText(String(message.id));
-    toast.success("ID da mensagem copiado!");
+  const copyText = () => copyValue(message.content, "Texto copiado.");
+  const copyId = () => copyValue(String(message.id), "ID da mensagem copiado.");
+  const copyLink = () => {
+    const link = new URL(window.location.pathname, window.location.origin);
+    link.searchParams.set("message", String(message.id));
+    return copyValue(link.toString(), "Link copiado.");
   };
 
   return (
@@ -302,7 +318,7 @@ function MessageItemBase({
             </button>
           ) : (
             <div className="h-full flex items-start justify-center">
-              <span className="text-[10px] text-muted2 opacity-0 group-hover:opacity-100 transition-opacity pt-0.5 font-mono">
+              <span className="text-[10px] text-muted2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pt-0.5 font-mono">
                 {formatTime(message.createdAt)}
               </span>
             </div>
@@ -491,7 +507,7 @@ function MessageItemBase({
 
       {/* Floating Hover Action Toolbar */}
       {!isEditing && !isRemoved && (
-        <div className="msg-actions absolute -top-3.5 right-4 opacity-0 group-hover:opacity-100 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 flex items-center gap-0.5 bg-sidebar border border-white/10 rounded-lg shadow-xl p-0.5 z-10 select-none">
+        <div className="msg-actions absolute -top-3.5 right-4 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 flex items-center gap-0.5 bg-sidebar border border-white/10 rounded-lg shadow-xl p-0.5 z-10 select-none">
           <TooltipProvider delayDuration={150}>
             {/* Quick Emoji Reaction button */}
             <div className="relative">
@@ -571,14 +587,17 @@ function MessageItemBase({
             {/* More options dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="p-1.5 rounded-md text-muted2 hover:bg-black/[0.06] hover:text-foreground transition-colors">
+                <button aria-label="Mais ações da mensagem" className="p-1.5 rounded-md text-muted2 hover:bg-hov hover:text-foreground transition-colors">
                   <MoreHorizontal className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-44 bg-panel border-white/10 text-white text-xs"
+                className="w-48 bg-panel border-border text-foreground text-xs"
               >
+                <DropdownMenuItem disabled={save.isPending} onSelect={saveMessage}>
+                  <Bookmark aria-hidden className="mr-2 size-3.5" /> Salvar mensagem
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={copyText}
                   className="hover:bg-white/10 cursor-pointer"
@@ -740,22 +759,16 @@ function MessageItemBase({
                   ]
                 : []),
               {
+                label: "Salvar mensagem",
+                run: saveMessage,
+              },
+              {
                 label: "Copiar texto",
-                run: () => {
-                  navigator.clipboard.writeText(message.content).catch(() => {});
-                  toast.success("Texto copiado.");
-                },
+                run: copyText,
               },
               {
                 label: "Copiar link da mensagem",
-                run: () => {
-                  const link =
-                    message.channelId != null
-                      ? `${window.location.origin}/channels/${window.location.pathname.split("/")[2]}/${message.channelId}/`
-                      : `${window.location.origin}/channels/@me/${message.conversationId}`;
-                  navigator.clipboard.writeText(link).catch(() => {});
-                  toast.success("Link copiado.");
-                },
+                run: copyLink,
               },
               ...(canPinMessages && message.conversationId
                 ? [

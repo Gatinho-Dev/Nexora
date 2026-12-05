@@ -5,7 +5,7 @@ import { NexoraAppIcon } from "@/components/NexoraBrand";
 import { Seo } from "@/lib/seo";
 import { createLiveRoom } from "@/lib/live/api";
 import { ensureSessionId, saveIdentity } from "@/lib/live/identity";
-import { validateNickname, validateRoomName } from "@contracts/live";
+import { isValidRoomCode, roomCodeFromShareInput, validateNickname, validateRoomName } from "@contracts/live";
 import "./Live.css";
 
 /**
@@ -74,12 +74,8 @@ export default function LiveLobby() {
       return;
     }
     // Aceita link completo (https://nexorachat.cloud/live/AB7K2Q) ou código.
-    const match = roomInput.trim().match(/\/live\/([a-zA-Z0-9]+)/);
-    const code = (match ? match[1] : roomInput.trim())
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, "")
-      .slice(0, 6);
-    if (code.length !== 6) {
+    const code = roomCodeFromShareInput(roomInput);
+    if (!isValidRoomCode(code)) {
       setError("Digite um código ou link de sala válido.");
       return;
     }

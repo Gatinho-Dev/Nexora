@@ -63,8 +63,8 @@ export async function shareRoomLink(url: string, code: string): Promise<boolean>
     try {
       await navigator.share(shareData);
       return true;
-    } catch {
-      // usuário cancelou ou falhou → cai para o fallback
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return true;
     }
   }
   return false;

@@ -48,7 +48,12 @@ export function DMHome() {
       </div>
     );
   }
-  return <MobileHome onOpenProfile={onOpenProfile} />;
+  return (
+    <>
+      <SidebarPortal><DMSidebar onOpenProfile={onOpenProfile} /></SidebarPortal>
+      <MobileHome onOpenProfile={onOpenProfile} />
+    </>
+  );
 }
 
 function MobileHome({

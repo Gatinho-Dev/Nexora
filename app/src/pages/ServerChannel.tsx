@@ -73,7 +73,7 @@ export function ServerChannel() {
     const channels = details.data.channels;
     if (channelIdParam === "first") {
       const target =
-        channels.find(c => c.type === "TEXT") ?? firstTextLike(channels);
+        channels.find(c => c.type === "TEXT") ?? firstTextLike(channels) ?? channels[0];
       if (target) {
         navigate(`/channels/${serverId}/${target.id}`, { replace: true });
       }
@@ -82,8 +82,8 @@ export function ServerChannel() {
     // Canal salvo/deep-link não existe mais (deletado/arquivado/sem acesso):
     // resgata para o primeiro canal visível em vez de tela vazia.
     const current = channels.find(c => c.id === Number(channelIdParam));
-    if (!current && Number.isFinite(Number(channelIdParam))) {
-      const target = firstTextLike(channels);
+    if (!current) {
+      const target = firstTextLike(channels) ?? channels[0];
       if (target) {
         navigate(`/channels/${serverId}/${target.id}`, { replace: true });
       }
@@ -93,13 +93,18 @@ export function ServerChannel() {
   if (!validServerId || details.error) {
     return (
       <div className="flex flex-1 items-center justify-center bg-chat text-foreground">
-        <div className="text-center p-6 rounded-xl bg-sidebar border border-black/20 shadow-xl max-w-sm">
+        <div className="text-center p-6 rounded-xl bg-sidebar border border-border shadow-xl max-w-sm">
           <p className="text-lg font-bold text-foreground">
             Não foi possível abrir a comunidade
           </p>
           <p className="mt-1 text-xs text-muted2">
             Confira sua conexão e se você ainda tem acesso a esta comunidade.
           </p>
+          {details.error && validServerId && (
+            <Button variant="outline" className="mt-4 mr-2" onClick={() => void details.refetch()}>
+              Tentar novamente
+            </Button>
+          )}
           <button
             onClick={() => navigate("/channels/@me")}
             className="mt-4 rounded-md bg-[#5865F2] hover:bg-[#4752C4] px-4 py-2.5 text-sm font-semibold text-white"
@@ -129,11 +134,11 @@ export function ServerChannel() {
   const canRead = details.data.myPermissions.includes("READ_MESSAGES");
 
   const header = channel ? (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-black/20 bg-chat px-2 text-foreground select-none shadow-sm sm:px-4 md:h-12">
+    <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-panel px-2 text-foreground select-none sm:px-4">
       <div className="flex items-center gap-2 min-w-0">
         <button
           onClick={() => useAppStore.getState().setMobileNavOpen(true)}
-          className="-ml-1 flex h-11 w-11 items-center justify-center rounded-xl text-muted2 hover:bg-white/10 hover:text-foreground md:hidden"
+          className="-ml-1 flex h-11 w-11 items-center justify-center rounded-xl text-muted2 hover:bg-hov hover:text-foreground md:hidden"
           aria-label="Abrir lista de canais"
           title="Canais"
         >
@@ -169,15 +174,16 @@ export function ServerChannel() {
               onClick={() => setDesktopMembers(!desktopMembers)}
               className={cn(
                 "hidden md:flex rounded-lg p-1.5 text-muted2 hover:bg-black/[0.06] hover:text-foreground transition-colors",
-                desktopMembers && "bg-white/10 text-foreground"
+                desktopMembers && "bg-act text-foreground"
               )}
+              aria-pressed={desktopMembers}
               title="Lista de membros"
             >
               <Users className="h-4 w-4" />
             </button>
             <button
               onClick={() => useAppStore.getState().setMembersOpen(true)}
-              className="rounded-lg p-1.5 text-muted2 hover:bg-white/10 hover:text-foreground transition-colors md:hidden"
+              className="grid size-11 place-items-center rounded-lg text-muted2 hover:bg-hov hover:text-foreground transition-colors md:hidden"
               aria-label="Mostrar membros"
               title="Membros"
             >

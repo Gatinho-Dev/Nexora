@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, ChevronRight, ShieldCheck, X } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useClientSettingsSync } from "@/hooks/useClientSettingsSync";
@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { NexoraLogo } from "@/components/NexoraBrand";
 import { ProfileStudio } from "@/components/profile/ProfileStudio";
 
 import { SecurityCenter } from "@/components/safety/SecurityCenter";
@@ -134,21 +133,11 @@ export function UserSettingsModal({
 }) {
   const isMobile = useIsMobile();
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) {
-        onOpenChange(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="h-[100dvh] w-[100vw] max-w-none gap-0 overflow-hidden rounded-none border-0 bg-[#313338] p-0 text-white select-none sm:h-[90vh] sm:w-[90vw] sm:!max-w-[1240px] sm:rounded-lg sm:border-black/40"
+        className="h-[100dvh] w-[100vw] max-w-none sm:!max-w-none gap-0 overflow-hidden rounded-none border-0 bg-[#313338] p-0 text-white select-none md:h-[90dvh] md:w-[90vw] md:!max-w-[1240px] md:rounded-2xl md:border md:border-border"
       >
         <DialogTitle className="sr-only">
           Configurações do Usuário Nexora
@@ -200,43 +189,43 @@ function SettingsShell({
   };
 
   return (
-    <div className="relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden sm:flex-row">
+    <div className="relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden md:flex-row">
       {/* Sidebar — escopo de rolagem próprio, com barra oculta. */}
       <aside
         className={cn(
-          "flex w-full min-w-0 max-w-full shrink-0 items-center gap-1 overflow-x-auto border-b border-black/20 bg-[#2B2D31] p-2 sm:block sm:h-full sm:w-64 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-b-0 sm:p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "min-h-0 w-full overflow-y-auto border-border bg-sidebar p-4 text-foreground md:h-full md:w-64 md:shrink-0 md:border-r",
           isMobile && entered && "hidden",
-          tab === "profile" && "sm:hidden"
+          tab === "profile" && "md:hidden"
         )}
       >
-        <div className="mb-4 hidden px-2 sm:block">
-          <NexoraLogo className="h-6 w-auto" surface="dark" />
+        <div className="mb-5 flex items-center justify-between gap-3 px-2">
+          <h2 className="text-xl font-bold tracking-tight">Configurações</h2>
+          {isMobile && <button type="button" aria-label="Fechar configurações" onClick={() => onOpenChange(false)} className="grid size-11 place-items-center rounded-lg text-muted2 hover:bg-hov"><X size={18}/></button>}
         </div>
-
         {MENU_GROUPS.map(group => (
-          <div key={group.title} className="w-full shrink-0 sm:mb-5">
-            <p className="hidden px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#949BA4] sm:block">
+          <div key={group.title} className="mb-5 w-full">
+            <p className="block px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-muted2">
               {group.title}
             </p>
-            <nav className="flex gap-1 sm:block sm:space-y-0.5">
+            <nav className="grid gap-0.5">
               {group.items.map(item => (
                 <button
                   key={item.id}
                   onClick={() => enterTab(item.id)}
                   aria-current={tab === item.id ? "page" : undefined}
                   className={cn(
-                    "flex w-auto items-center gap-2 whitespace-nowrap rounded px-2.5 py-1.5 text-left text-[12px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/60 sm:w-full",
+                    "flex w-auto items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-[12px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:w-full",
                     tab === item.id
-                      ? "bg-[#5865F2] text-white"
-                      : "text-[#B5BAC1] hover:bg-black/20 hover:text-white",
+                      ? "bg-primary/15 text-foreground"
+                      : "text-muted2 hover:bg-hov hover:text-foreground",
                     // Lista vertical confortável no celular (página inicial).
                     isMobile &&
                       !entered &&
-                      "min-h-[48px] w-full justify-between rounded-lg px-4 text-sm text-white hover:bg-black/20 active:bg-black/30"
+                      "min-h-[48px] w-full justify-between rounded-lg px-4 text-sm hover:bg-hov"
                   )}
                 >
                   {item.icon ? (
-                    <span className="text-white/80">{item.icon}</span>
+                    <span className="text-muted2">{item.icon}</span>
                   ) : null}
                   <span>{item.label}</span>
                   {isMobile && !entered && (
@@ -261,7 +250,7 @@ function SettingsShell({
       >
         {/* Navegação empilhada (mobile): voltar para a lista */}
         {isMobile && tab !== "profile" && (
-          <div className="absolute top-3 left-3 z-20 sm:hidden">
+          <div className="absolute top-3 left-3 z-20 md:hidden">
             <button
               onClick={() => setEntered(false)}
               aria-label="Voltar às configurações"
@@ -296,7 +285,7 @@ function SettingsShell({
         <ScrollArea className="h-full">
           <div
             className={cn(
-              "mx-auto w-full min-w-0 max-w-3xl p-4 pt-14 pr-14 sm:p-8 sm:pt-8 sm:pr-20",
+              "mx-auto w-full min-w-0 max-w-3xl p-4 pt-14 pr-14 md:p-8 md:pt-8 md:pr-20",
               tab === "profile" && "max-w-none p-0 pt-12 pr-0 sm:p-0 sm:pt-0 sm:pr-0"
             )}
           >

@@ -15,6 +15,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { NexoraAppIcon, NexoraLogo } from "@/components/NexoraBrand";
+import { WorkspaceError } from "@/components/WorkspaceHeader";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/providers/trpc";
 import { cn } from "@/lib/utils";
@@ -81,6 +82,14 @@ export function NexoraAdminPanel() {
     );
   }
 
+  if (authority.isError && !authority.data) {
+    return (
+      <main className="grid flex-1 place-items-center bg-chat p-4">
+        <WorkspaceError subject="as permissões administrativas" retry={() => void authority.refetch()} />
+      </main>
+    );
+  }
+
   if (!authority.data?.canAccess) {
     return (
       <main className="flex min-h-0 flex-1 items-center justify-center bg-[#1b1d22] p-6 text-center">
@@ -107,7 +116,7 @@ export function NexoraAdminPanel() {
         <div className="flex h-14 items-center gap-2 border-b border-white/[0.055] px-4">
           <NexoraLogo className="h-5 w-[112px]" />
         </div>
-        <div className="flex-1 space-y-1 p-3">
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
           <p className="px-2 pb-1 pt-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#69717c]">Plataforma</p>
           <AdminNavButton active={section === "broadcasts"} icon={Megaphone} label="Comunicados" description="Mensagens oficiais globais" onClick={() => setSection("broadcasts")} />
           <AdminNavButton active={section === "badges"} icon={BadgeCheck} label="Emblemas" description="Identidade e equipe" onClick={() => setSection("badges")} />
@@ -120,7 +129,7 @@ export function NexoraAdminPanel() {
               <Shield className="h-3.5 w-3.5 text-[#8e9aff]" />
               Sessão protegida
             </div>
-            <p className="mt-1.5 text-[9px] leading-4 text-[#69717c]">Acesso e ações são validados no backend e registrados para auditoria.</p>
+            <p className="mt-1.5 text-[9px] leading-4 text-[#69717c]">As ações administrativas são registradas para auditoria.</p>
           </div>
         </div>
         <div className="border-t border-white/[0.055] p-3">

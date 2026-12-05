@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
 import { trpc } from "@/providers/trpc";
 import { useAppStore } from "@/store/useAppStore";
 import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
@@ -21,8 +20,6 @@ export function BottomNav({
   activeTab: TabId;
   onTabChange: (t: TabId) => void;
 }) {
-  const navigate = useNavigate();
-  const location = useLocation();
   const unreadConversations = useAppStore(s => s.unreadConversations);
   const unreadChannels = useAppStore(s => s.unreadChannels);
   const keyboardOffset = useKeyboardOffset(true);
@@ -30,7 +27,7 @@ export function BottomNav({
 
   const dmUnread = Object.values(unreadConversations).reduce((a, b) => a + b, 0);
   const chUnread = Object.values(unreadChannels).reduce((a, b) => a + b, 0);
-  const homeUnread = dmUnread + chUnread;
+
 
   const friends = trpc.friend.list.useQuery(undefined, {
     staleTime: 30_000,
@@ -54,8 +51,8 @@ export function BottomNav({
   const visuallyHidden = useVisuallyHidden(keyboardOpen);
 
   const items: { id: TabId; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: "home", label: "Início", icon: <Home className="h-[22px] w-[22px]" />, badge: homeUnread },
-    { id: "servers", label: "Comunidades", icon: <Users className="h-[22px] w-[22px]" /> },
+    { id: "home", label: "Início", icon: <Home className="h-[22px] w-[22px]" />, badge: dmUnread },
+    { id: "servers", label: "Comunidades", icon: <Users className="h-[22px] w-[22px]" />, badge: chUnread },
     { id: "notifications", label: "Caixa", icon: <Inbox className="h-[22px] w-[22px]" />, badge: notifBadge },
     { id: "you", label: "Você", icon: <NexoraAppIcon className="h-6 w-6" decorative /> },
   ];
@@ -66,11 +63,6 @@ export function BottomNav({
     } catch {
       // sem haptics — segue o jogo
     }
-    if (id === "home") navigate("/channels/@me");
-    if (activeTab === id && id !== "home") {
-      onTabChange(id); // toggle sheet closed
-      return;
-    }
     onTabChange(id);
   };
 
@@ -80,35 +72,30 @@ export function BottomNav({
       aria-hidden={visuallyHidden || undefined}
       className={cn(
         "nexora-bottom-blur fixed inset-x-0 bottom-0 z-40 md:hidden",
-        "border-t border-black/20 pb-[env(safe-area-inset-bottom)]",
+        "border-t border-border pb-[env(safe-area-inset-bottom)]",
         "transition-transform duration-200 ease-out",
         visuallyHidden && "translate-y-full",
       )}
     >
-      <div className="grid grid-cols-4 px-1" role="tablist">
+      <div className="grid grid-cols-4 px-1">
         {items.map(item => {
           const active = activeTab === item.id;
           const showBadge = (item.badge ?? 0) > 0;
-          const inHere =
-            (item.id === "home" && location.pathname.startsWith("/channels/@me")) ||
-            (item.id === "servers" && location.pathname.startsWith("/channels/") && !location.pathname.startsWith("/channels/@me"));
-          const highlighted = active || (item.id !== "notifications" && item.id !== "you" && inHere && activeTab !== "notifications" && activeTab !== "you");
           return (
             <button
               key={item.id}
-              role="tab"
-              aria-selected={highlighted}
+              type="button"
               onClick={() => handle(item.id)}
               aria-label={item.label + (showBadge ? `, ${item.badge} não lidas` : "")}
-              aria-current={highlighted ? "page" : undefined}
+              aria-current={active ? "page" : undefined}
               tabIndex={visuallyHidden ? -1 : 0}
               className={cn(
                 "relative flex min-h-[64px] flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[11px] font-semibold transition-colors select-none",
                 "active:scale-95 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
-                highlighted ? "text-white" : "text-muted2 active:text-bodyx"
+                active ? "text-foreground" : "text-muted2 active:text-bodyx"
               )}
             >
-              {highlighted && (
+              {active && (
                 <span
                   aria-hidden
                   className="absolute top-1 h-1 w-8 rounded-full bg-primary"
@@ -116,7 +103,7 @@ export function BottomNav({
               )}
               <span className={cn(
                 "relative flex h-8 w-12 items-center justify-center rounded-full transition-colors",
-                highlighted && "bg-primary/15 text-white",
+                active && "bg-primary/15 text-foreground",
               )}>
                 {item.icon}
                 {showBadge && (
@@ -125,7 +112,7 @@ export function BottomNav({
                   </span>
                 )}
               </span>
-              <span className={cn("leading-none", highlighted ? "text-white" : "")}>
+              <span className={cn("leading-none", active ? "text-foreground" : "")}>
                 {item.label}
               </span>
             </button>
