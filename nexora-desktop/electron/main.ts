@@ -45,18 +45,28 @@ let retry = 1000;
 let generation = 0;
 let tray: Tray | null = null;
 let quitting = false;
-let settings = { notifications: false, minimizeToTray: false };
+const windows = process.platform === "win32";
+const loginSupported = windows && app.isPackaged;
+let settings = { notifications: windows, minimizeToTray: windows };
+function desktopSettings() {
+  return { ...settings, trayAvailable: !!tray, startAtLogin: loginSupported ? app.getLoginItemSettings().executableWillLaunchAtLogin : null };
+}
 const settingsFile = () => join(app.getPath("userData"), "desktop-settings.json");
 async function loadSettings() {
   try {
     const saved = JSON.parse(await readFile(settingsFile(), "utf8"));
-    settings = { notifications: saved.notifications === true, minimizeToTray: saved.minimizeToTray === true };
+    settings = { notifications: saved.notifications ?? windows, minimizeToTray: saved.minimizeToTray ?? windows };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.error("Não foi possível ler as configurações do Desktop.", error);
   }
 }
 async function setSettings(patch: unknown) {
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Error("Configurações inválidas.");
+  if ("startAtLogin" in patch) {
+    if (!loginSupported || Object.keys(patch).length !== 1 || typeof patch.startAtLogin !== "boolean") throw new Error("Configuração de inicialização inválida.");
+    app.setLoginItemSettings({ openAtLogin: patch.startAtLogin, name: "cloud.nexorachat.desktop" });
+    return desktopSettings();
+  }
   const changes = patch as Record<string, unknown>;
   if (!Object.keys(changes).length || Object.entries(changes).some(([key, value]) => !["notifications", "minimizeToTray"].includes(key) || typeof value !== "boolean")) throw new Error("Configurações inválidas.");
   if (changes.minimizeToTray === true && !tray) throw new Error("A bandeja do sistema não está disponível.");
@@ -64,8 +74,8 @@ async function setSettings(patch: unknown) {
   await writeFile(settingsFile(), JSON.stringify(next), { mode: 0o600 });
   settings = next;
   updateTray();
-  win?.webContents.send("desktop:settings", settings);
-  return { ...settings, trayAvailable: !!tray };
+  win?.webContents.send("desktop:settings", desktopSettings());
+  return desktopSettings();
 }
 function updateTray() {
   tray?.setContextMenu(Menu.buildFromTemplate([
@@ -239,6 +249,7 @@ function guard(event: Electron.IpcMainInvokeEvent) {
 app
   .whenReady()
   .then(async () => {
+    if (windows) app.setAppUserModelId("cloud.nexorachat.desktop");
     await restore();
     await loadSettings();
     const root = resolve(__dirname, "../dist");
@@ -420,7 +431,7 @@ app
         throw new Error("URL não permitida.");
       await shell.openExternal(url);
     });
-    ipcMain.handle("desktop:getSettings", (event) => { guard(event); return { ...settings, trayAvailable: !!tray }; });
+    ipcMain.handle("desktop:getSettings", (event) => { guard(event); return desktopSettings(); });
     ipcMain.handle("desktop:setSettings", (event, patch: unknown) => { guard(event); return setSettings(patch); });
     ipcMain.handle("app:version", (event) => {
       guard(event);
