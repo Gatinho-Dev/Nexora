@@ -18,7 +18,7 @@ import {
   summarizeVoiceQuality,
   type VoiceStatsSample,
 } from "./voice/rtcStats";
-import { addRemoteTrack, removeRemoteTracksOfKind } from "./voice/remoteStream";
+import { addRemoteTrack } from "./voice/remoteStream";
 
 type SignalData = {
   description?: RTCSessionDescriptionInit;
@@ -204,11 +204,12 @@ class VoiceManager {
     try {
       const response = await fetch(apiUrl("/api/rtc-config"), {
         credentials: "include",
+        signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const config = (await response.json()) as { iceServers?: RTCIceServer[] };
       this.iceServers = config.iceServers?.length
-        ? config.iceServers
+        ? [...config.iceServers, ...clientServers]
         : clientServers.length
           ? clientServers
           : DEFAULT_ICE;
@@ -412,7 +413,7 @@ class VoiceManager {
   }
 
   syncParticipants(roomKey: string, participants: VoiceParticipant[]) {
-    if (!this.roomKey || roomKey !== this.roomKey) return;
+    if (!this.voiceSessionId || roomKey !== this.roomKey) return;
     const selfIsPresent = participants.some(p => p.userId === this.myId);
     const others = participants.filter(p => p.userId !== this.myId);
     if (selfIsPresent) {
@@ -449,20 +450,6 @@ class VoiceManager {
     for (const participant of others) {
       if (!this.peers.has(participant.userId)) {
         this.createPeer(participant.userId);
-      }
-      const peer = this.peers.get(participant.userId);
-      if (
-        peer &&
-        !participant.camera &&
-        !participant.screen &&
-        removeRemoteTracksOfKind(peer.remoteStream, "video") > 0
-      ) {
-        useAppStore
-          .getState()
-          .setRemoteStream(
-            participant.userId,
-            peer.remoteStream.getTracks().length ? peer.remoteStream : null
-          );
       }
     }
     for (const [id] of [...this.peers]) {
@@ -512,6 +499,7 @@ class VoiceManager {
     };
     this.peers.set(userId, peer);
     this.startStatsMonitor();
+    peer.disconnectTimer = setTimeout(() => void this.restartIce(userId), 15000);
 
     pc.onnegotiationneeded = async () => {
       try {
@@ -610,7 +598,7 @@ class VoiceManager {
   }
 
   async handleSignal(roomKey: string, from: number, data: SignalData) {
-    if (!this.roomKey || roomKey !== this.roomKey || from === this.myId) return;
+    if (!this.voiceSessionId || roomKey !== this.roomKey || from === this.myId) return;
     const peer = this.peers.get(from) ?? this.createPeer(from);
     const pc = peer.pc;
     const polite = this.myId < from;
@@ -695,7 +683,10 @@ class VoiceManager {
   private async restartIce(userId: number) {
     const peer = this.peers.get(userId);
     if (!peer || !this.roomKey) return;
+    if (peer.pc.connectionState === "connected") return;
     if (peer.restartAttempts >= 4) {
+      if (peer.disconnectTimer) clearTimeout(peer.disconnectTimer);
+      peer.disconnectTimer = null;
       useAppStore.getState().setVoiceSession({
         voiceConnectionStatus: "failed",
         voiceCallPhase: "failed",
@@ -712,11 +703,7 @@ class VoiceManager {
     peer.disconnectTimer = setTimeout(async () => {
       try {
         peer.pc.restartIce();
-        if (peer.pc.signalingState === "stable") {
-          const offer = await peer.pc.createOffer({ iceRestart: true });
-          await peer.pc.setLocalDescription(offer);
-          this.signal(userId, { description: offer });
-        }
+        peer.disconnectTimer = setTimeout(() => void this.restartIce(userId), 15000);
       } catch (error) {
         console.error("[VOICE] ICE restart falhou", userId, error);
         if (peer.pc.connectionState !== "connected") {
@@ -728,13 +715,15 @@ class VoiceManager {
 
   private updateAggregateConnectionState() {
     if (!this.roomKey) return;
+    if (!this.peers.size && this.target?.conversationId) return;
     const states = [...this.peers.values()].map(
       peer => peer.pc.connectionState
     );
+    const exhausted = [...this.peers.values()].some(peer => peer.restartAttempts >= 4 && peer.pc.connectionState !== "connected" && !peer.disconnectTimer);
     const status =
       states.length === 0 || states.every(state => state === "connected")
         ? "connected"
-        : states.some(state => state === "failed")
+        : exhausted || states.some(state => state === "failed")
           ? "failed"
           : states.some(state => state === "disconnected")
             ? "reconnecting"
@@ -1201,7 +1190,8 @@ class VoiceManager {
   }
 
   async startScreenShare() {
-    if (this.screenTrack) return;
+    if (this.screenTrack || !this.roomKey) return;
+    const generation = this.joinGeneration;
     let stream: MediaStream;
     const quality = getDevicePrefs().streamQuality ?? "720p30";
     const [width, height, frameRate] =
@@ -1221,8 +1211,12 @@ class VoiceManager {
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "NotAllowedError")
-        return;
+        throw new Error("O navegador não autorizou o compartilhamento. Selecione uma tela ou janela e confirme.");
       throw error;
+    }
+    if (!this.roomKey || generation !== this.joinGeneration || this.screenTrack) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
     }
     this.screenTrack = stream.getVideoTracks()[0] ?? null;
     this.screenAudioTrack = stream.getAudioTracks()[0] ?? null;
@@ -1232,20 +1226,25 @@ class VoiceManager {
       return;
     }
     this.screenTrack.onended = () => void this.stopScreenShare();
-    await this.publishVideoTrack(this.screenTrack);
-    if (this.screenAudioTrack) {
-      const screenStream = new MediaStream([this.screenAudioTrack]);
-      for (const peer of this.peers.values()) {
-        peer.screenAudioSender = peer.pc.addTrack(
-          this.screenAudioTrack,
-          screenStream
-        );
+    try {
+      await this.publishVideoTrack(this.screenTrack);
+      if (this.screenAudioTrack) {
+        const screenStream = new MediaStream([this.screenAudioTrack]);
+        for (const peer of this.peers.values()) {
+          peer.screenAudioSender = peer.pc.addTrack(
+            this.screenAudioTrack,
+            screenStream
+          );
+        }
       }
+      this.refreshLocalVideo();
+      useAppStore.getState().setVoiceSession({ screenOn: true });
+      this.sendState({ screen: true });
+      soundManager.play("screen-start");
+    } catch (error) {
+      await this.stopScreenShare();
+      throw error;
     }
-    this.refreshLocalVideo();
-    useAppStore.getState().setVoiceSession({ screenOn: true });
-    this.sendState({ screen: true });
-    soundManager.play("screen-start");
   }
 
   async stopScreenShare() {
@@ -1281,8 +1280,19 @@ class VoiceManager {
   private async publishVideoTrack(track: MediaStreamTrack) {
     const stream = new MediaStream([track]);
     for (const peer of this.peers.values()) {
-      if (peer.videoSender) await peer.videoSender.replaceTrack(track);
-      else peer.videoSender = peer.pc.addTrack(track, stream);
+      if (peer.pc.connectionState === "closed") continue;
+      if (peer.videoSender) {
+        try {
+          await peer.videoSender.replaceTrack(track);
+          continue;
+        } catch (error) {
+          if (peer.pc.signalingState === "closed") continue;
+          if (!(error instanceof DOMException && error.name === "InvalidModificationError")) throw error;
+          // A different resolution or codec can require a new SDP offer.
+          peer.pc.removeTrack(peer.videoSender);
+        }
+      }
+      peer.videoSender = peer.pc.addTrack(track, stream);
     }
   }
 
@@ -1304,7 +1314,18 @@ class VoiceManager {
         voiceConnectionStatus: "connecting",
         voiceCallPhase: "reconnecting",
       });
-      this.sendJoin();
+      const generation = this.joinGeneration;
+      if (this.sendJoin()) {
+        void this.waitForJoinAck().catch(error => {
+          if (generation !== this.joinGeneration) return;
+          this.teardown("rejoin-failed");
+          useAppStore.getState().setVoiceSession({
+            voiceConnectionStatus: "failed",
+            voiceCallPhase: "failed",
+            voiceDeviceError: error.message,
+          });
+        });
+      }
       return;
     }
 

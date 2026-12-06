@@ -404,7 +404,7 @@ export function DMCallPanel({
                     )}
                     aria-label={`Abrir perfil de ${participant.name}`}
                   >
-                    {hasVideo && stream?.getVideoTracks().length ? (
+                    {(participant.screen || participant.camera || (isLocal && (screenOn || cameraOn))) && stream?.getVideoTracks().length ? (
                       <CallVideo
                         stream={stream}
                         local={isLocal}
@@ -497,7 +497,7 @@ export function DMCallPanel({
             </Control>
             {typeof navigator !== "undefined" &&
               !!navigator.mediaDevices?.getDisplayMedia && (
-                <div className="hidden sm:block">
+                <div>
                   <Control
                     label={
                       screenOn ? "Parar compartilhamento" : "Compartilhar tela"
