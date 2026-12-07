@@ -363,13 +363,13 @@ export function sendToUsers(userIds: Iterable<number>, event: WSServerEvent) {
     if (n.type === "call_started" && n.conversationId) {
       const session = dmCallSessions.get(n.conversationId);
       if (session && !session.answered) alert = { kind: "ring", tag: `call-${session.callId}`, callId: session.callId,
-        deadline: session.startedAt + DM_UNANSWERED_TIMEOUT_MS, conversationId: n.conversationId, path: `/channels/@me/${n.conversationId}` };
+        video: session.video, deadline: session.startedAt + DM_UNANSWERED_TIMEOUT_MS, conversationId: n.conversationId, path: `/channels/@me/${n.conversationId}` };
     } else {
       const path = n.conversationId ? `/channels/@me/${n.conversationId}` : n.serverId && n.channelId ? `/channels/${n.serverId}/${n.channelId}` : "/channels/@me";
       alert = { kind: "message", tag: `nexora-${n.id}`, path: n.messageId ? `${path}?message=${n.messageId}` : path };
     }
   } else if (event.t === "call:state" && event.state !== "ringing") {
-    alert = { kind: "close", tag: `call-${event.callId}`, path: "/channels/@me" };
+    alert = { kind: "close", callEnded: event.state === "ended", tag: `call-${event.callId}`, path: "/channels/@me" };
   }
   if (alert) void deliverPush(recipients, alert).catch(() => console.warn("[push] devices unavailable"));
   for (const userId of recipients) {

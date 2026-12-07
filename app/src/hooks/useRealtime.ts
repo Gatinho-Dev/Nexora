@@ -1,5 +1,5 @@
 import { iosEvent } from "@/lib/ios";
-import { supportsAndroidPush } from "@/lib/androidPush";
+import { supportsMobileWebPush } from "@/lib/androidPush";
 import { useEffect, useRef } from "react";
 import { trpc } from "@/providers/trpc";
 import { realtime } from "@/lib/ws";
@@ -278,7 +278,7 @@ export function useRealtime(myUserId: number | undefined) {
           soundManager.play("notification");
           // Browser notification when the tab is hidden and permission granted
           if (
-            !supportsAndroidPush && typeof Notification !== "undefined" &&
+            !supportsMobileWebPush && typeof Notification !== "undefined" &&
             Notification.permission === "granted" &&
             document.hidden
           ) {
@@ -324,7 +324,7 @@ export function useRealtime(myUserId: number | undefined) {
             toOfficialNotification({ ...event.announcement, isRead: false }),
           );
           if (
-            !supportsAndroidPush && typeof Notification !== "undefined" &&
+            !supportsMobileWebPush && typeof Notification !== "undefined" &&
             Notification.permission === "granted" &&
             document.hidden
           ) {

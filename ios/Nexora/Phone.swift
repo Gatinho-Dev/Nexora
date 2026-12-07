@@ -28,10 +28,12 @@ final class Phone: NSObject, UIApplicationDelegate, ObservableObject, PKPushRegi
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         calls.setDelegate(self, queue: .main)
         UNUserNotificationCenter.current().delegate = self
+        #if !PERSONAL_INSTALL
         registry = PKPushRegistry(queue: .main)
         registry?.delegate = self
         registry?.desiredPushTypes = [.voIP]
         application.registerForRemoteNotifications()
+        #endif
         return true
     }
     func startBrowser() { if web.url == nil { open(home) } }
@@ -60,7 +62,15 @@ final class Phone: NSObject, UIApplicationDelegate, ObservableObject, PKPushRegi
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == origin.host,
               message.frameInfo.securityOrigin.protocol == "https", let event = message.body as? String else { replyHandler(nil,"Invalid origin"); return }
         replyHandler(pendingAnswer.map { "answer:" + $0.uuidString.lowercased() == event } ?? false,nil)
-        if event == "ready" { ready = true; registerTokens() }
+        if event == "ready" {
+            ready = true
+            registerTokens()
+            #if !PERSONAL_INSTALL
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                if settings.authorizationStatus == .notDetermined { DispatchQueue.main.async { self.enableAlerts() } }
+            }
+            #endif
+        }
         if event.hasPrefix("ended:"), let id = UUID(uuidString:String(event.dropFirst(6))), incoming[id] != nil { end(id) }
     }
     func registerTokens() {
@@ -80,6 +90,7 @@ final class Phone: NSObject, UIApplicationDelegate, ObservableObject, PKPushRegi
         let id = UUID(uuidString:data["callId"] as? String ?? "") ?? UUID()
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type:.generic, value:"Nexora")
+        update.hasVideo = data["video"] as? Bool ?? false
         update.localizedCallerName = "Chamada no Nexora"
         let path = data["path"] as? String ?? home
         incoming[id] = path
@@ -102,6 +113,9 @@ final class Phone: NSObject, UIApplicationDelegate, ObservableObject, PKPushRegi
     func providerDidReset(_ provider: CXProvider) { incoming.removeAll(); pendingAnswer = nil; open(home) }
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         guard let path = incoming[action.callUUID] else { action.fail(); return }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP,.defaultToSpeaker])
+        } catch { action.fail(); end(action.callUUID); return }
         pendingAnswer = action.callUUID
         let id = action.callUUID.uuidString.lowercased()
         open(path + "?incoming=" + id + "#iosAnswer")
@@ -135,7 +149,7 @@ final class Phone: NSObject, UIApplicationDelegate, ObservableObject, PKPushRegi
         }
     }
     func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any], fetchCompletionHandler completion: @escaping (UIBackgroundFetchResult) -> Void) {
-        if let value = info["tag"] as? String, value.hasPrefix("call-"), let id = UUID(uuidString:String(value.dropFirst(5))), pendingAnswer != id { end(id) }
+        if let value = info["tag"] as? String, value.hasPrefix("call-"), let id = UUID(uuidString:String(value.dropFirst(5))), (pendingAnswer != id || info["callEnded"] as? Bool == true) { end(id) }
         completion(.noData)
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completion: @escaping () -> Void) {

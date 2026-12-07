@@ -3,6 +3,10 @@ export const supportsAndroidPush =
   "serviceWorker" in navigator &&
   "PushManager" in window;
 
+const iosHomeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+export const supportsMobileWebPush = supportsAndroidPush ||
+  (iosHomeScreen && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window);
+
 type PushClient = {
   pushKey: { query(): Promise<string> };
   subscribe: {
@@ -17,7 +21,7 @@ type PushClient = {
 export async function syncAndroidPush(client: PushClient) {
   if (
     localStorage.getItem("nexora-push-disabled") === "1" ||
-    !supportsAndroidPush ||
+    !supportsMobileWebPush ||
     Notification.permission !== "granted"
   )
     return;

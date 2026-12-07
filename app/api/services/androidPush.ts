@@ -19,6 +19,7 @@ const endpoint = z
       !url.username &&
       !url.password &&
       (url.hostname === "fcm.googleapis.com" ||
+        url.hostname === "web.push.apple.com" ||
         url.hostname === "updates.push.services.mozilla.com")
     );
   });
@@ -63,6 +64,8 @@ export type MobileAlert = {
   deadline?: number;
   conversationId?: number;
   callId?: string;
+  callEnded?: boolean;
+  video?: boolean;
 };
 export async function deliverPush(users: number[] | "all", alert: MobileAlert) {
   if (users !== "all" && !users.length) return;

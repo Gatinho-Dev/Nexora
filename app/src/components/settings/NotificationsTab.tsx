@@ -1,4 +1,4 @@
-import { supportsAndroidPush, syncAndroidPush } from "@/lib/androidPush";
+import { supportsAndroidPush, supportsMobileWebPush, syncAndroidPush } from "@/lib/androidPush";
 import { trpc } from "@/providers/trpc";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -108,14 +108,14 @@ export function NotificationsTab() {
               checked={permission === "granted" && !pushDisabled}
               onCheckedChange={async checked => {
                 if (!supported) return;
-                if (supportsAndroidPush && permission === "granted") {
+                if (supportsMobileWebPush && permission === "granted") {
                   if (checked) await enableDesktopNotifications();
                   else {
                     try {
                       localStorage.setItem("nexora-push-disabled", "1");
                       const registration = await navigator.serviceWorker.ready;
                       await (await registration.pushManager.getSubscription())?.unsubscribe();
-                      await client.android.unlink.mutate();
+                      if (supportsAndroidPush) await client.android.unlink.mutate();
                       bindAndroid.reset();
                       setPushDisabled(true);
                     } catch {

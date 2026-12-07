@@ -1,5 +1,5 @@
 import { iosEvent } from "@/lib/ios";
-import { syncAndroidPush, supportsAndroidPush } from "@/lib/androidPush";
+import { syncAndroidPush, supportsMobileWebPush } from "@/lib/androidPush";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ModalLoadingFallback } from "@/components/modals/ModalLoadingFallback";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -102,7 +102,7 @@ export function AppLayout() {
   useEffect(() => { if (user?.id) void iosEvent("ready"); }, [user?.id]);
   const pushClient = trpc.useUtils().client.notification;
   useEffect(() => {
-    if (!user?.id || !supportsAndroidPush) return;
+    if (!user?.id || !supportsMobileWebPush) return;
     const sync = () => {
       if (!document.hidden) void syncAndroidPush(pushClient).catch(() =>
         toast.error("Falha ao ativar notificações. Tente novamente em Configurações."));
