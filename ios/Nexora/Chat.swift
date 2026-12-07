@@ -37,6 +37,7 @@ struct Chat: View {
                                 }
                                 let reactions = m["reactions"] as? [Object] ?? []
                                 if !reactions.isEmpty { Text(reactions.map { $0.text("emoji") + " " + String($0.number("count")) }.joined(separator:"  ")).font(.caption) }
+                                if let poll = m["poll"] as? Object { PollCard(poll:poll) }
                             }.id(m.number("id")).contextMenu {
                                 Button("Responder") { reply = m.number("id"); edit = nil }
                                 Button("Curtir") { mutate("message.addReaction",["messageId":m.number("id"),"emoji":"👍"]) }
@@ -59,6 +60,10 @@ struct Chat: View {
             }.padding(12).glassEffect().padding(8)
         }.navigationTitle(room.name).navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            Menu {
+                NavigationLink("Criar enquete") { NewPoll(room:room) }
+                if room.channel && room.threadID == nil { NavigationLink("Tópicos") { Threads(room:room) } }
+            } label:{Label("Opções",systemImage:"ellipsis")}
             Button("Fechar") { phone.room = nil }
             if !room.channel || room.voice {
                 Button("Ligar",systemImage:"phone") { start(false) }
@@ -73,7 +78,7 @@ struct Chat: View {
     func start(_ camera:Bool) { Task { do { try await phone.join(room,camera:camera) } catch { failure = error.localizedDescription } } }
     func mutate(_ method:String,_ input:Object) { Task { do { try await API.rpc(method,input,post:true); await load() } catch { failure = error.localizedDescription } } }
     func load(older:Bool = false) async {
-        var input = room.input; input["limit"] = 50
+        var input = room.input; input["limit"] = 50; if let id = room.threadID { input["threadId"] = id } else if room.channel { input["threadId"] = 0 }
         if older { input["before"] = messages.first?.number("id") }
         do {
             let result = try await API.rpc("message.list",input) as? Object ?? [:]
@@ -94,7 +99,7 @@ struct Chat: View {
             if let edit { try await API.rpc("message.edit",["messageId":edit,"content":draft],post:true) }
             else {
                 var input = room.input; input["content"] = draft; input["clientNonce"] = nonce.uuidString
-                input["replyToId"] = reply; if let fileID { input["attachmentIds"] = [fileID] }
+                input["threadId"] = room.threadID; input["replyToId"] = reply; if let fileID { input["attachmentIds"] = [fileID] }
                 try await API.rpc("message.send",input,post:true)
             }
             draft = ""; reply = nil; edit = nil; fileID = nil; nonce = UUID(); await load()

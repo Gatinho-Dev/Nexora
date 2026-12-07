@@ -1,6 +1,6 @@
 # Nexora para iPhone e iPad
 
-O cliente SwiftUI abre a sessão do Nexora em WebKit. A barra Liquid Glass dá acesso às conversas, à descoberta de comunidades e às notificações. Com SDK 27 e iOS 27.1 ou posterior, telas largas usam ArrangementView e um painel de navegação adaptativo.
+O aplicativo renderiza as conversas, comunidades, amigos e conta em SwiftUI. O cliente usa URLSession para tRPC, WebSocket para eventos e WebRTC nativo para áudio e vídeo. No iOS 27.1, ArrangementView apresenta a navegação ao lado da conversa em telas largas.
 
 ## Compilação e distribuição
 
@@ -10,7 +10,7 @@ Em macOS com Xcode 27 e XcodeGen, execute `ios/build.sh`. O fluxo Build iOS do G
 
 Publique o frontend, o backend e a migração 0032 juntos. Configure `APNS_TEAM_ID`, `APNS_KEY_ID` e `APNS_KEY_FILE` na hospedagem, com o caminho do arquivo secreto .p8 autorizado para o tópico do app e VoIP. Use `APNS_SANDBOX=true` somente com um perfil de desenvolvimento. TestFlight e distribuição usam APNs de produção. Instalações de ambientes diferentes exigem backends APNs correspondentes.
 
-No iPhone, entre no Nexora e abra **Mais opções → Permitir notificações**. Com duas contas em dispositivos diferentes, valide mensagem, chamada de voz e vídeo, atendimento e recusa com o aparelho bloqueado, encerramento remoto e áudio após retornar do segundo plano.
+No iPhone, entre no Nexora e abra **Conta → Permitir notificações no iPhone**. Com duas contas em dispositivos diferentes, valide mensagem, chamada de voz e vídeo, atendimento e recusa com o aparelho bloqueado, encerramento remoto e áudio após retornar do segundo plano.
 
 ## Uso pessoal
 

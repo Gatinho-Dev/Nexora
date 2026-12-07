@@ -50,7 +50,20 @@ struct Login: View {
 
 struct Workspace: View {
     @EnvironmentObject var phone: Phone
+    @Environment(\.horizontalSizeClass) private var size
     var body: some View {
+        if #available(iOS 27.1,*), size == .regular {
+            ArrangementView {
+                tabs.splitArrangementLayoutRatio(0.38)
+            } secondary: {
+                NavigationStack {
+                    if let room = phone.room { Chat(room:room).id(room) }
+                    else { ContentUnavailableView("Selecione uma conversa",systemImage:"bubble.left.and.bubble.right") }
+                }
+            }.arrangementViewStyle(.split.axes(.horizontal))
+        } else { tabs.sheet(item:$phone.room) { room in NavigationStack { Chat(room:room) } } }
+    }
+    var tabs: some View {
         TabView(selection:$phone.selectedTab) {
             Tab("Conversas",systemImage:"bubble.left.and.bubble.right",value:0) {
                 NavigationStack {
@@ -59,13 +72,13 @@ struct Workspace: View {
                         Button { phone.room = Room(id:row.number("id"),name:name,channel:false,group:row["isGroup"] as? Bool == true) } label: {
                             VStack(alignment:.leading) { Text(name.isEmpty ? "Grupo" : name).font(.headline); Text(row.object("lastMessage").text("content")).lineLimit(1).foregroundStyle(.secondary) }
                         }
-                    }.navigationTitle("Conversas")
+                    }.navigationTitle("Conversas").toolbar { NavigationLink { NewGroup() } label:{ Label("Criar grupo",systemImage:"person.3.fill") } }
                 }
             }
             Tab("Comunidades",systemImage:"person.3",value:1) { Communities() }
             Tab("Amigos",systemImage:"person.2",value:2) { Friends() }
             Tab("Conta",systemImage:"person.crop.circle",value:3) { Account() }
-        }.sheet(item:$phone.room) { room in NavigationStack { Chat(room:room) } }
+        }.tabViewStyle(.sidebarAdaptable)
         .safeAreaInset(edge:.top) { CallBar() }
     }
 }
@@ -105,7 +118,7 @@ struct Communities: View {
                         Button { phone.room = Room(id:c.number("id"),name:c.text("name"),channel:true,voice:["VOICE","STAGE"].contains(c.text("type"))) } label:{
                             Label(c.text("name"),systemImage:c.text("type") == "TEXT" ? "number" : "speaker.wave.2")
                         }
-                    }.navigationTitle(s.text("name"))
+                    }.navigationTitle(s.text("name")).toolbar { NavigationLink { ServerTools(server:s) } label:{Label("Comunidade",systemImage:"slider.horizontal.3")} }
                 }
             }.navigationTitle("Comunidades").toolbar {
                 NavigationLink { Discover() } label:{Label("Explorar",systemImage:"safari")}

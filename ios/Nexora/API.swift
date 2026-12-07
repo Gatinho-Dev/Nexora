@@ -40,6 +40,7 @@ struct Room: Identifiable, Hashable {
     let id: Int
     let name: String
     let channel: Bool
+    var threadID: Int? = nil
     var group = false
     var voice = false
     var key: String { channel ? "channelId" : "conversationId" }
