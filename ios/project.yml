@@ -3,11 +3,17 @@ options:
   bundleIdPrefix: cloud.nexorachat
   deploymentTarget:
     iOS: "26.0"
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    exactVersion: 158.0.0
 targets:
   Nexora:
     type: application
     platform: iOS
     sources: [Nexora]
+    dependencies:
+      - package: WebRTC
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cloud.nexorachat.ios

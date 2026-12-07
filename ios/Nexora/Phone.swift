@@ -1,159 +1,171 @@
 import UIKit
+import Combine
 import PushKit
 import CallKit
 import UserNotifications
-import WebKit
 import AVFAudio
 
-final class Phone: NSObject, UIApplicationDelegate, ObservableObject, PKPushRegistryDelegate, CXProviderDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply, UNUserNotificationCenterDelegate {
-    let home = "/channels/@me"
-    let origin = URL(string: "https://nexorachat.cloud")!
+@MainActor final class Phone: NSObject, UIApplicationDelegate, ObservableObject, PKPushRegistryDelegate, CXProviderDelegate, UNUserNotificationCenterDelegate {
+    @Published var me: Object?
+    @Published var loading = true
     @Published var error: String?
+    @Published var revision = 0
+    @Published var room: Room?
+    @Published var ringing: Object?
+    @Published var active: Room?
+    @Published var muted = false
+    @Published var video = false
+    @Published var selectedTab = 0
+    var media = Media()
+    private var socket: URLSessionWebSocketTask?
+    private var listener: Task<Void,Never>?
+    private var heartbeat: Task<Void,Never>?
     private var registry: PKPushRegistry?
-    private let calls = CXProvider(configuration: CXProviderConfiguration())
-    private var incoming = [UUID: String]()
-    private var pendingAnswer: UUID?
-    private var tokens = [String: String]()
-    private var ready = false
-    lazy var web: WKWebView = {
-        let config = WKWebViewConfiguration()
-        config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = []
-        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "nexora")
-        let view = WKWebView(frame: .zero, configuration: config)
-        view.navigationDelegate = self
-        view.allowsBackForwardNavigationGestures = true
-        return view
-    }()
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        calls.setDelegate(self, queue: .main)
+    private var tokens = [String:String]()
+    private let provider = CXProvider(configuration:CXProviderConfiguration())
+    private var voiceID: String?
+    private var systemCall: UUID?
+    private var notifyCaller = false
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey:Any]? = nil) -> Bool {
+        provider.setDelegate(self,queue:.main)
         UNUserNotificationCenter.current().delegate = self
         #if !PERSONAL_INSTALL
-        registry = PKPushRegistry(queue: .main)
-        registry?.delegate = self
-        registry?.desiredPushTypes = [.voIP]
+        registry = PKPushRegistry(queue:.main); registry?.delegate = self; registry?.desiredPushTypes = [.voIP]
         application.registerForRemoteNotifications()
         #endif
         return true
     }
-    func startBrowser() { if web.url == nil { open(home) } }
-    func open(_ path: String) {
-        guard path.hasPrefix("/"), let url = URL(string: path, relativeTo: origin)?.absoluteURL,
-              url.host == origin.host, url.scheme == "https" else { return }
-        error = nil
-        web.load(URLRequest(url: url))
+    func restore() async {
+        defer { loading = false }
+        do { me = try await API.rpc("auth.me") as? Object; connect(); registerTokens() }
+        catch let failure as ServiceError where failure.status == 401 { me = nil }
+        catch { self.error = error.localizedDescription }
     }
-    func enableAlerts() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert,.badge,.sound]) { _,_ in
-            DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
-        }
+    func logout() async throws {
+        try await API.rpc("auth.logout",post:true)
+        reset()
     }
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = action.request.url else { decisionHandler(.cancel); return }
-        if action.targetFrame?.isMainFrame != false && (url.scheme != "https" || url.host != origin.host) {
-            decisionHandler(.cancel)
-            if action.navigationType == .linkActivated && url.scheme == "https" { UIApplication.shared.open(url) }
-        } else { decisionHandler(.allow) }
+    func reset() {
+        listener?.cancel(); heartbeat?.cancel(); socket?.cancel(with:.goingAway,reason:nil); socket = nil
+        finishCall(); me = nil; room = nil; selectedTab = 0; ringing = nil
     }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError failure: Error) {
-        if (failure as NSError).code != NSURLErrorCancelled { error = "Falha ao abrir o Nexora" }
+    func send(_ event: Object) {
+        guard let data = try? JSONSerialization.data(withJSONObject:event) else { return }
+        socket?.send(.string(String(decoding:data,as:UTF8.self))) { _ in }
     }
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == origin.host,
-              message.frameInfo.securityOrigin.protocol == "https", let event = message.body as? String else { replyHandler(nil,"Invalid origin"); return }
-        replyHandler(pendingAnswer.map { "answer:" + $0.uuidString.lowercased() == event } ?? false,nil)
-        if event == "ready" {
-            ready = true
-            registerTokens()
-            #if !PERSONAL_INSTALL
-            UNUserNotificationCenter.current().getNotificationSettings { settings in
-                if settings.authorizationStatus == .notDetermined { DispatchQueue.main.async { self.enableAlerts() } }
+    func connect() {
+        guard me != nil else { return }
+        listener?.cancel(); heartbeat?.cancel(); socket?.cancel(with:.goingAway,reason:nil)
+        var req = URLRequest(url:URL(string:"wss://nexorachat.cloud/ws")!)
+        req.allHTTPHeaderFields = HTTPCookie.requestHeaderFields(with:HTTPCookieStorage.shared.cookies(for:API.origin) ?? [])
+        let ws = URLSession.shared.webSocketTask(with:req); socket = ws; ws.resume()
+        heartbeat = Task { while !Task.isCancelled { try? await Task.sleep(for:.seconds(20)); if !Task.isCancelled { send(["t":"ping"]) } } }
+        listener = Task {
+            do {
+                while !Task.isCancelled {
+                    let msg = try await ws.receive()
+                    let data: Data
+                    switch msg { case .string(let s): data = Data(s.utf8); case .data(let d): data = d; @unknown default: continue }
+                    if let event = try JSONSerialization.jsonObject(with:data) as? Object { handle(event) }
+                }
+            } catch {
+                guard !Task.isCancelled, socket === ws else { return }
+                finishCall()
+                try? await Task.sleep(for:.seconds(3))
+                if !Task.isCancelled { connect() }
             }
-            #endif
         }
-        if event.hasPrefix("ended:"), let id = UUID(uuidString:String(event.dropFirst(6))), incoming[id] != nil { end(id) }
+    }
+    func handle(_ e: Object) {
+        switch e.text("t") {
+        case "ready": revision += 1
+        case "voice:ready":
+            guard let r = active, e.number(r.key) == r.id else { return }
+            voiceID = e.text("voiceSessionId")
+            if notifyCaller && !r.channel {
+                Task { do { try await API.rpc(r.group ? "group.startCall" : "dm.notifyCallStart",["conversationId":r.id,"video":video],post:true) } catch { self.error = error.localizedDescription } }
+            }
+            notifyCaller = false
+        case "voice:participants":
+            if let r = active, e.number(r.key) == r.id { media.participants((e["participants"] as? [Object] ?? []).map { $0.number("userId") }, me:me?.number("id") ?? 0) }
+        case "signal":
+            if let r = active, e.number(r.key) == r.id { media.signal(from:e.number("from"),data:e.object("data")) }
+        case "voice:denied": error = e.text("reason"); finishCall()
+        case "session:revoked": reset()
+        case "call:state":
+            if e.text("state") == "ringing", active == nil, e.number("initiatorId") != me?.number("id") { ringing = e }
+            if e.text("state") != "ringing", ringing?.text("callId") == e.text("callId") { ringing = nil }
+            if e.text("state") == "ended", active?.id == e.number("conversationId"), active?.channel == false { finishCall() }
+        case "message:new","message:update","message:delete","reaction","notification","friends:refresh","dm:refresh": revision += 1
+        default: break
+        }
+    }
+    func join(_ target: Room, camera: Bool, expected: String? = nil) async throws {
+        guard await AVAudioApplication.requestRecordPermission() else { throw ServiceError("Permita o microfone nos ajustes do iPhone.") }
+        if active != nil { leave() }
+        active = target; muted = false; video = camera; ringing = nil
+        notifyCaller = expected == nil
+        do {
+            try await media.start(camera:camera) { [weak self] to,data in
+                guard let self, let r = self.active, let sid = self.voiceID else { return }
+                self.send(["t":"signal",r.key:r.id,"voiceSessionId":sid,"to":to,"data":data])
+            }
+        } catch { finishCall(); throw error }
+        guard active == target else { return }
+        var event: Object = ["t":"voice:join",target.key:target.id,"initiated":expected == nil,"video":camera]
+        if let expected { event["expectedCallId"] = expected }
+        send(event)
+    }
+    func leave() {
+        if let voiceID { send(["t":"voice:leave","voiceSessionId":voiceID]) }
+        finishCall()
+    }
+    func finishCall() {
+        media.stop(); active = nil; voiceID = nil; video = false
+        if let systemCall { provider.reportCall(with:systemCall,endedAt:Date(),reason:.remoteEnded) }
+        systemCall = nil
+    }
+    func decline() {
+        if let ringing { send(["t":"call:decline","conversationId":ringing.number("conversationId")]) }
+        ringing = nil
+    }
+    func accept(_ event: Object) async throws {
+        try await join(Room(id:event.number("conversationId"),name:"Chamada",channel:false),camera:false,expected:event.text("callId"))
     }
     func registerTokens() {
-        guard ready, !tokens.isEmpty, web.url?.host == origin.host else { return }
-        let js = "return await fetch('/api/trpc/ios.register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({json:{tokens}})}).then(r=>r.ok)"
-        web.callAsyncJavaScript(js, arguments: ["tokens":tokens], in: nil, in: .defaultClient) { _ in }
+        guard me != nil,!tokens.isEmpty else { return }
+        Task { do { try await API.rpc("ios.register",["tokens":tokens],post:true) } catch { self.error = error.localizedDescription } }
     }
-    private func token(_ data: Data, kind: String) {
-        tokens[kind] = data.map { String(format:"%02x",$0) }.joined()
-        registerTokens()
+    func application(_ application: UIApplication,didRegisterForRemoteNotificationsWithDeviceToken data: Data) { tokens["alert"] = data.map { String(format:"%02x",$0) }.joined(); registerTokens() }
+    func pushRegistry(_ registry: PKPushRegistry,didUpdate credentials: PKPushCredentials,for type: PKPushType) { tokens["voip"] = credentials.token.map { String(format:"%02x",$0) }.joined(); registerTokens() }
+    func pushRegistry(_ registry: PKPushRegistry,didReceiveIncomingPushWith payload: PKPushPayload,for type: PKPushType,completion: @escaping ()->Void) {
+        let event = payload.dictionaryPayload as? Object ?? [:]
+        let id = UUID(uuidString:event.text("callId")) ?? UUID()
+        let update = CXCallUpdate(); update.remoteHandle = CXHandle(type:.generic,value:"Nexora"); update.hasVideo = event["video"] as? Bool ?? false
+        systemCall = id; ringing = event
+        provider.reportNewIncomingCall(with:id,update:update) { _ in completion() }
+        let remaining = min(120,max(0,(event["deadline"] as? Double ?? 0)/1000-Date().timeIntervalSince1970))
+        Task { try? await Task.sleep(for:.seconds(remaining)); if systemCall == id && active == nil { ringing = nil; finishCall() } }
     }
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken data: Data) { token(data, kind:"alert") }
-    func pushRegistry(_ registry: PKPushRegistry, didUpdate credentials: PKPushCredentials, for type: PKPushType) { token(credentials.token, kind:"voip") }
-    func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) { tokens.removeValue(forKey:"voip") }
-    func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload, for type: PKPushType, completion: @escaping () -> Void) {
-        let data = payload.dictionaryPayload
-        let id = UUID(uuidString:data["callId"] as? String ?? "") ?? UUID()
-        let update = CXCallUpdate()
-        update.remoteHandle = CXHandle(type:.generic, value:"Nexora")
-        update.hasVideo = data["video"] as? Bool ?? false
-        update.localizedCallerName = "Chamada no Nexora"
-        let path = data["path"] as? String ?? home
-        incoming[id] = path
-        let delay = max(0,min(120,(data["deadline"] as? Double ?? 0)/1000-Date().timeIntervalSince1970))
-        calls.reportNewIncomingCall(with:id,update:update) { failure in
-            DispatchQueue.main.async {
-                if failure != nil { self.incoming.removeValue(forKey:id) }
-                completion()
-            }
+    func providerDidReset(_ provider: CXProvider) { leave(); ringing = nil }
+    func provider(_ provider: CXProvider,perform action: CXAnswerCallAction) {
+        guard let ringing else { action.fail(); return }
+        Task { if me == nil { await restore() }; do { try await accept(ringing); action.fulfill() } catch { action.fail(); finishCall() } }
+    }
+    func provider(_ provider: CXProvider,perform action: CXEndCallAction) {
+        if let ringing {
+            Task { try? await API.rpc("notification.decline",["conversationId":ringing.number("conversationId"),"callId":ringing.text("callId")],post:true) }
         }
-        DispatchQueue.main.asyncAfter(deadline:.now()+delay) {
-            if self.incoming[id] != nil && self.pendingAnswer != id { self.end(id) }
-        }
+        systemCall = nil; self.ringing = nil; leave(); action.fulfill()
     }
-    func end(_ id: UUID) {
-        incoming.removeValue(forKey:id)
-        if pendingAnswer == id { pendingAnswer = nil }
-        calls.reportCall(with:id,endedAt:Date(),reason:.remoteEnded)
-    }
-    func providerDidReset(_ provider: CXProvider) { incoming.removeAll(); pendingAnswer = nil; open(home) }
-    func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        guard let path = incoming[action.callUUID] else { action.fail(); return }
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP,.defaultToSpeaker])
-        } catch { action.fail(); end(action.callUUID); return }
-        pendingAnswer = action.callUUID
-        let id = action.callUUID.uuidString.lowercased()
-        open(path + "?incoming=" + id + "#iosAnswer")
-        action.fulfill()
-    }
-    func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
-        let id = action.callUUID
-        if pendingAnswer == id {
-            pendingAnswer = nil
-            open(home)
-        } else if let path = incoming[id], let conversation = Int(path.split(separator:"/").last ?? "") {
-            decline(conversation, id: id)
-        }
-        incoming.removeValue(forKey:id)
-        action.fulfill()
-    }
-    private func decline(_ conversation: Int, id: UUID) {
-        let url = origin.appendingPathComponent("api/trpc/notification.decline")
-        WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
-            let sessionCookies = cookies.filter {
-                let domain = $0.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
-                return domain == self.origin.host && url.path.hasPrefix($0.path)
-            }
-            var request = URLRequest(url: url)
-            request.httpMethod = "POST"
-            request.allHTTPHeaderFields = HTTPCookie.requestHeaderFields(with: sessionCookies)
-            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
-            request.setValue(self.origin.absoluteString, forHTTPHeaderField:"Origin")
-            request.httpBody = try? JSONSerialization.data(withJSONObject:["json":["conversationId":conversation,"callId":id.uuidString.lowercased()]])
-            URLSession.shared.dataTask(with:request).resume()
-        }
-    }
-    func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any], fetchCompletionHandler completion: @escaping (UIBackgroundFetchResult) -> Void) {
-        if let value = info["tag"] as? String, value.hasPrefix("call-"), let id = UUID(uuidString:String(value.dropFirst(5))), (pendingAnswer != id || info["callEnded"] as? Bool == true) { end(id) }
+    func application(_ application: UIApplication,didReceiveRemoteNotification info:[AnyHashable:Any],fetchCompletionHandler completion:@escaping(UIBackgroundFetchResult)->Void) {
+        if let systemCall,info["tag"] as? String == "call-"+systemCall.uuidString.lowercased(), active == nil || info["callEnded"] as? Bool == true { ringing = nil; finishCall() }
         completion(.noData)
     }
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completion: @escaping () -> Void) {
-        if let path = response.notification.request.content.userInfo["path"] as? String { open(path) }
+    func userNotificationCenter(_ center:UNUserNotificationCenter,didReceive response:UNNotificationResponse,withCompletionHandler completion:@escaping()->Void) {
+        if let path = response.notification.request.content.userInfo["path"] as? String, let parts = URLComponents(string:path)?.path.split(separator:"/"),parts.count == 3,let id = Int(parts[2]) {
+            selectedTab = 0; room = Room(id:id,name:"Conversa",channel:parts[1] != "@me")
+        }
         completion()
     }
 }
