@@ -12,10 +12,10 @@ struct NexoraApp: App {
 
 struct Home: View {
     @ObservedObject var phone: Phone
-    @State private var history = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
         VStack(spacing: 0) {
-            Browser(phone: phone)
+            content
             if let error = phone.error {
                 Button(error + " · Tentar novamente") { phone.open(phone.home) }
                     .padding()
@@ -34,6 +34,26 @@ struct Home: View {
             }
         }.onAppear { phone.startBrowser() }
     }
+    @ViewBuilder private var content: some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *), sizeClass == .regular {
+            ArrangementView {
+                Browser(phone: phone)
+            } secondary: {
+                NavigationStack {
+                    List {
+                        Button("Conversas", systemImage: "bubble.left.and.bubble.right") { phone.open(phone.home) }
+                        Button("Descobrir comunidades", systemImage: "safari") { phone.open("/explore") }
+                        Button("Notificações do iPhone", systemImage: "bell") { phone.enableAlerts() }
+                    }.navigationTitle("Nexora")
+                }.splitArrangementLayoutRatio(0.28)
+            }.arrangementViewStyle(.split.axes(.horizontal))
+        } else { Browser(phone: phone) }
+        #else
+        Browser(phone: phone)
+        #endif
+    }
+
 }
 
 struct Browser: UIViewRepresentable {

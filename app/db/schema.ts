@@ -2025,3 +2025,11 @@ export const androidDevices = mysqlTable("android_devices", {
   answer: char("answer", {length: 64}),
   callId: varchar("callId", {length: 36}),
 });
+
+export const iosDevices = mysqlTable("ios_devices", {
+  token: varchar("token", { length: 200 }).primaryKey(),
+  sessionId: varchar("sessionId", { length: 32 }).notNull().references(() => accountSessions.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 8 }).notNull(),
+}, table => ({
+  sessionKind: uniqueIndex("ios_session_kind").on(table.sessionId, table.kind),
+}));

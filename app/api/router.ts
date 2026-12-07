@@ -1,3 +1,4 @@
+import { iosRouter } from "./iosRouter";
 import { androidRouter } from "./androidRouter";
 import { authRouter } from "./auth-router";
 import { accountRouter } from "./accountRouter";
@@ -32,6 +33,7 @@ export const appRouter = createRouter({
   dm: dmRouter,
   group: groupRouter,
   notification: notificationRouter,
+  ios: iosRouter,
   android: androidRouter,
   official: officialRouter,
   badge: badgeRouter,

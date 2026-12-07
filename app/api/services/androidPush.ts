@@ -1,3 +1,4 @@
+import { sendApple } from "./applePush";
 import webpush from "web-push";
 import { createHash } from "node:crypto";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
@@ -66,6 +67,7 @@ export type MobileAlert = {
 export async function deliverPush(users: number[] | "all", alert: MobileAlert) {
   if (users !== "all" && !users.length) return;
   const db = getDb();
+  void sendApple(users, alert).catch(() => console.warn("[push] Apple delivery unavailable"));
   const { sendFirebase } = await import("./firebaseMessaging");
   const sent = await sendFirebase(users, alert).catch(() => {
     console.warn("[push] Firebase unavailable");

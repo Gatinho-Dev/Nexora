@@ -113,11 +113,26 @@ final class Phone: NSObject, UIApplicationDelegate, ObservableObject, PKPushRegi
             pendingAnswer = nil
             open(home)
         } else if let path = incoming[id], let conversation = Int(path.split(separator:"/").last ?? "") {
-            let input: [String:Any] = ["conversationId":conversation,"callId":id.uuidString.lowercased()]
-            web.callAsyncJavaScript("return await fetch('/api/trpc/notification.decline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({json:input})}) .then(r=>r.ok)", arguments:["input":input], in:nil,in:.defaultClient) { _ in }
+            decline(conversation, id: id)
         }
         incoming.removeValue(forKey:id)
         action.fulfill()
+    }
+    private func decline(_ conversation: Int, id: UUID) {
+        let url = origin.appendingPathComponent("api/trpc/notification.decline")
+        WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+            let sessionCookies = cookies.filter {
+                let domain = $0.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                return domain == self.origin.host && url.path.hasPrefix($0.path)
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.allHTTPHeaderFields = HTTPCookie.requestHeaderFields(with: sessionCookies)
+            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+            request.setValue(self.origin.absoluteString, forHTTPHeaderField:"Origin")
+            request.httpBody = try? JSONSerialization.data(withJSONObject:["json":["conversationId":conversation,"callId":id.uuidString.lowercased()]])
+            URLSession.shared.dataTask(with:request).resume()
+        }
     }
     func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any], fetchCompletionHandler completion: @escaping (UIBackgroundFetchResult) -> Void) {
         if let value = info["tag"] as? String, value.hasPrefix("call-"), let id = UUID(uuidString:String(value.dropFirst(5))), pendingAnswer != id { end(id) }

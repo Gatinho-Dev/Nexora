@@ -225,6 +225,13 @@
       "when": 1790644800000,
       "tag": "0031_android_fcm",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "5",
+      "when": 1790731200000,
+      "tag": "0032_ios_devices",
+      "breakpoints": true
     }
   ]
 }
