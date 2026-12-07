@@ -26,6 +26,7 @@ type SignalData = {
 };
 
 type JoinTarget = {
+  expectedCallId?: string;
   channelId?: number;
   conversationId?: number;
   serverId?: number;
@@ -363,6 +364,7 @@ class VoiceManager {
     if (!this.target) return false;
     const sent = realtime.send({
       t: "voice:join",
+      expectedCallId: this.initialJoinSent ? undefined : this.target.expectedCallId,
       channelId: this.target.channelId,
       conversationId: this.target.conversationId,
       initiated: !this.initialJoinSent && this.target.initiated === true,

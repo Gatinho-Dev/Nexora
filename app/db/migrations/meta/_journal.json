@@ -211,6 +211,20 @@
       "when": 1790472000000,
       "tag": "0029_saved_message_library",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1790558400000,
+      "tag": "0030_android_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1790644800000,
+      "tag": "0031_android_fcm",
+      "breakpoints": true
     }
   ]
 }

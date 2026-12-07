@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cloud.nexorachat.android",
+      "sha256_cert_fingerprints": [
+        "14:A3:6E:B8:59:45:AD:FD:F5:25:7F:D4:70:57:31:69:B8:FE:BF:57:2D:BB:E1:61:4F:48:91:DB:A2:C1:5A:31"
+      ]
+    }
+  }
+]

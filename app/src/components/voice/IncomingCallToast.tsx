@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { trpc } from "@/providers/trpc";
 import { useAppStore } from "@/store/useAppStore";
 import { voiceManager } from "@/lib/rtc";
@@ -17,10 +17,49 @@ const RING_TIMEOUT_MS = 120_000;
  */
 export function IncomingCallToast() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const utils = trpc.useUtils();
+  const connected = useAppStore(s => s.wsConnected);
   const call = useAppStore(s => s.incomingCall);
   const setIncomingCall = useAppStore(s => s.setIncomingCall);
   const voiceConversationId = useAppStore(s => s.voiceConversationId);
   const me = trpc.auth.me.useQuery().data;
+
+  useEffect(() => {
+    const callId = new URLSearchParams(location.search).get("incoming");
+    const match = location.pathname.match(/^\/channels\/@me\/(\d+)$/);
+    if (!callId || !match || !me || !connected) return;
+    let active = true;
+    const conversationId = Number(match[1]);
+    async function restore() {
+      const current = await utils.client.notification.ringing.query({ conversationId });
+      if (!active) return;
+      if (current?.callId !== callId) {
+        navigate(location.pathname, { replace: true });
+        toast("Esta chamada já terminou.");
+        return;
+      }
+      const cache = await caches.open("android-call-action");
+      const stored = await (await cache.match("/pending-answer"))?.json();
+      if (!active) return;
+      const answer = new URLSearchParams(location.hash.slice(1)).get("nativeAnswer");
+      const confirmed = answer && await utils.client.android.consumeAnswer.mutate({ answer, callId: current!.callId });
+      if (!active) return;
+      if (confirmed || (stored?.callId === callId && stored.deadline > Date.now())) {
+        await cache.delete("/pending-answer");
+        if (!active) return;
+        soundManager.stopRingtone();
+        setIncomingCall(null);
+        navigate(location.pathname, { replace: true });
+        await voiceManager.join({ conversationId, myId: me!.id, expectedCallId: current!.callId, initiated: false, video: false });
+      } else {
+        setIncomingCall({ conversationId, actorName: "Chamada no Nexora", actorAvatar: null, notificationId: 0, video: current!.video });
+        navigate(location.pathname, { replace: true });
+      }
+    }
+    void restore().catch(() => toast.error("Não foi possível abrir a chamada."));
+    return () => { active = false; };
+  }, [connected, location.pathname, location.search, location.hash, me, navigate, setIncomingCall, utils]);
 
   const dismiss = () => {
     soundManager.stopRingtone();

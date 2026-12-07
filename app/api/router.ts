@@ -1,3 +1,4 @@
+import { androidRouter } from "./androidRouter";
 import { authRouter } from "./auth-router";
 import { accountRouter } from "./accountRouter";
 import { serverRouter } from "./serverRouter";
@@ -31,6 +32,7 @@ export const appRouter = createRouter({
   dm: dmRouter,
   group: groupRouter,
   notification: notificationRouter,
+  android: androidRouter,
   official: officialRouter,
   badge: badgeRouter,
   admin: adminRouter,
