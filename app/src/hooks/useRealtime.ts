@@ -1,3 +1,4 @@
+import { iosEvent } from "@/lib/ios";
 import { supportsAndroidPush } from "@/lib/androidPush";
 import { useEffect, useRef } from "react";
 import { trpc } from "@/providers/trpc";
@@ -161,6 +162,7 @@ export function useRealtime(myUserId: number | undefined) {
           break;
         }
         case "call:state": {
+          if (event.state === "ended") void iosEvent("ended:" + event.callId);
           const affectsCurrentCall = voiceManager.handleCallState(event);
           const isIncomingCall =
             store.incomingCall?.conversationId === event.conversationId;

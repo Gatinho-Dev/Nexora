@@ -1,3 +1,4 @@
+import { iosEvent } from "@/lib/ios";
 import { syncAndroidPush, supportsAndroidPush } from "@/lib/androidPush";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ModalLoadingFallback } from "@/components/modals/ModalLoadingFallback";
@@ -98,6 +99,7 @@ export function AppLayout() {
     return () => window.removeEventListener("nexora:session-revoked", show);
   }, []);
 
+  useEffect(() => { if (user?.id) void iosEvent("ready"); }, [user?.id]);
   const pushClient = trpc.useUtils().client.notification;
   useEffect(() => {
     if (!user?.id || !supportsAndroidPush) return;

@@ -1,3 +1,4 @@
+import { iosEvent } from "@/lib/ios";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { trpc } from "@/providers/trpc";
@@ -45,7 +46,9 @@ export function IncomingCallToast() {
       const answer = new URLSearchParams(location.hash.slice(1)).get("nativeAnswer");
       const confirmed = answer && await utils.client.android.consumeAnswer.mutate({ answer, callId: current!.callId });
       if (!active) return;
-      if (confirmed || (stored?.callId === callId && stored.deadline > Date.now())) {
+      const iosAnswered = location.hash === "#iosAnswer" && await iosEvent("answer:" + callId);
+      if (!active) return;
+      if (iosAnswered || confirmed || (stored?.callId === callId && stored.deadline > Date.now())) {
         await cache.delete("/pending-answer");
         if (!active) return;
         soundManager.stopRingtone();

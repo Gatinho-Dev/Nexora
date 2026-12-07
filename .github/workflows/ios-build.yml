@@ -1,0 +1,23 @@
+name: Build iOS
+on:
+  workflow_dispatch:
+  push:
+    paths: ['ios/**', '.github/workflows/ios-build.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest installed release of Xcode
+        run: |
+          XCODE=$(python3 -c 'import glob,re; print(max(glob.glob("/Applications/Xcode_[0-9]*.app"), key=lambda p: tuple(map(int,re.findall(r"[0-9]+",p)))))')
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+      - run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - run: ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nexora-iOS-unsigned
+          path: ios/build/Nexora-unsigned.ipa

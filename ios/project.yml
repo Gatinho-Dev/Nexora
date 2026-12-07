@@ -1,0 +1,19 @@
+name: Nexora
+options:
+  bundleIdPrefix: cloud.nexorachat
+  deploymentTarget:
+    iOS: "26.0"
+targets:
+  Nexora:
+    type: application
+    platform: iOS
+    sources: [Nexora]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cloud.nexorachat.ios
+        PRODUCT_NAME: Nexora
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Nexora/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Nexora/Nexora.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
