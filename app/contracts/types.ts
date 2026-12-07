@@ -899,6 +899,7 @@ export type WSClientEvent =
   | { t: "stage:hand"; channelId?: number; raised: boolean }
   | {
       t: "voice:join";
+      expectedCallId?: string;
       channelId?: number;
       conversationId?: number;
       /** True only for the user gesture that starts a fresh DM call. */

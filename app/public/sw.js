@@ -51,3 +51,56 @@ self.addEventListener("fetch", event => {
     return response;
   })());
 });
+
+// O servidor envia somente o destino. A prévia na tela bloqueada é privada.
+self.addEventListener("push", event => {
+  if (!event.data) return;
+  const alert = event.data.json();
+  event.waitUntil((async () => {
+    if (alert.kind === "close") {
+      for (const item of await self.registration.getNotifications({ tag: alert.tag })) item.close();
+      return;
+    }
+    const call = alert.kind === "ring";
+    if (call) {
+      if (Date.now() >= alert.deadline) return;
+      const input = encodeURIComponent(JSON.stringify({ json: { conversationId: alert.conversationId } }));
+      const response = await fetch("/api/trpc/notification.ringing?input=" + input, { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok || (await response.json()).result?.data?.json?.callId !== alert.callId) return;
+    }
+    const windows = await self.clients.matchAll({ type: "window" });
+    if (windows.some(client => client.focused && client.visibilityState === "visible" && new URL(client.url).pathname.startsWith("/channels/"))) return;
+    await self.registration.showNotification(call ? "Chamada no Nexora" : "Nova notificação no Nexora", {
+      body: call ? "Chamada recebida" : "Toque para abrir.",
+      icon: "/icons/icon-192.png", tag: alert.tag, data: alert,
+      requireInteraction: call, timestamp: Date.now(),
+      ...(call ? { actions: [{ action: "answer", title: "Atender" }, { action: "decline", title: "Recusar" }] } : {}),
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", event => {
+  const alert = event.notification.data;
+  if (!alert || typeof alert.path !== "string") return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const url = new URL(alert.path, self.location.origin);
+    if (url.origin !== self.location.origin || !url.pathname.startsWith("/channels/")) return;
+    if (alert.kind === "ring") {
+      if (Date.now() >= alert.deadline) return;
+      if (event.action === "decline") {
+        await fetch("/api/trpc/notification.decline", { method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+            json: { conversationId: alert.conversationId, callId: alert.callId }
+          }) });
+        return;
+      }
+      url.searchParams.set("incoming", alert.callId);
+      if (event.action === "answer") {
+        const cache = await caches.open("android-call-action");
+        await cache.put("/pending-answer", new Response(JSON.stringify({ callId: alert.callId, deadline: alert.deadline })));
+      }
+    }
+    await self.clients.openWindow(url.href);
+  })());
+});

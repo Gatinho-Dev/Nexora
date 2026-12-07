@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Nexora</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://nexorachat.cloud\"}}]</string>
+    <color name="surface">#16171D</color>
+</resources>

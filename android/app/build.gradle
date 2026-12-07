@@ -1,0 +1,23 @@
+plugins {
+    id 'com.android.application'
+    id 'com.google.gms.google-services'
+}
+
+android {
+    namespace 'cloud.nexorachat.android'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'cloud.nexorachat.android'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:35.2.0')
+    implementation 'com.google.firebase:firebase-messaging'
+    implementation 'com.google.firebase:firebase-analytics'
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+}

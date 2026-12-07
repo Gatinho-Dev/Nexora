@@ -1,3 +1,4 @@
+import { deliverPush, type MobileAlert } from "./services/androidPush";
 import { WebSocketServer, WebSocket } from "ws";
 import type { Server as HttpServer } from "http";
 import type { IncomingMessage } from "http";
@@ -267,16 +268,16 @@ async function joinDmCallSession(input: {
   );
 }
 
-async function declineDmCall(client: Client, conversationId: number) {
+export async function declineDmCall(userId: number, conversationId: number, expectedCallId?: string) {
   const member = await getDb().query.conversationMembers.findFirst({
     where: and(
       eq(schema.conversationMembers.conversationId, conversationId),
-      eq(schema.conversationMembers.userId, client.userId)
+      eq(schema.conversationMembers.userId, userId)
     ),
   });
   const session = dmCallSessions.get(conversationId);
-  if (!member || !session || session.answered) return;
-  session.declinedUserIds.add(client.userId);
+  if (!member || !session || (expectedCallId && expectedCallId !== session.callId) || session.answered) return;
+  session.declinedUserIds.add(userId);
   if (allInviteesDeclined(session.invitedUserIds, session.declinedUserIds)) {
     await endDmCall(conversationId, "declined");
   }
@@ -347,8 +348,31 @@ function send(client: Client, event: WSServerEvent) {
   }
 }
 
+export function ringingCall(conversationId: number, userId: number) {
+  const session = dmCallSessions.get(conversationId);
+  if (!session || session.answered || !session.invitedUserIds.has(userId) || session.declinedUserIds.has(userId)) return null;
+  const deadline = session.startedAt + DM_UNANSWERED_TIMEOUT_MS;
+  return deadline > Date.now() ? { callId: session.callId, deadline, video: session.video } : null;
+}
+
 export function sendToUsers(userIds: Iterable<number>, event: WSServerEvent) {
-  for (const userId of userIds) {
+  const recipients = [...userIds];
+  let alert: MobileAlert | undefined;
+  if (event.t === "notification") {
+    const n = event.notification;
+    if (n.type === "call_started" && n.conversationId) {
+      const session = dmCallSessions.get(n.conversationId);
+      if (session && !session.answered) alert = { kind: "ring", tag: `call-${session.callId}`, callId: session.callId,
+        deadline: session.startedAt + DM_UNANSWERED_TIMEOUT_MS, conversationId: n.conversationId, path: `/channels/@me/${n.conversationId}` };
+    } else {
+      const path = n.conversationId ? `/channels/@me/${n.conversationId}` : n.serverId && n.channelId ? `/channels/${n.serverId}/${n.channelId}` : "/channels/@me";
+      alert = { kind: "message", tag: `nexora-${n.id}`, path: n.messageId ? `${path}?message=${n.messageId}` : path };
+    }
+  } else if (event.t === "call:state" && event.state !== "ringing") {
+    alert = { kind: "close", tag: `call-${event.callId}`, path: "/channels/@me" };
+  }
+  if (alert) void deliverPush(recipients, alert).catch(() => console.warn("[push] devices unavailable"));
+  for (const userId of recipients) {
     const set = byUser.get(userId);
     if (set) for (const c of set) send(c, event);
   }
@@ -357,6 +381,10 @@ export function sendToUsers(userIds: Iterable<number>, event: WSServerEvent) {
 /** Broadcast a platform-scoped event to every currently authenticated socket. */
 export function broadcastToAll(event: WSServerEvent) {
   for (const client of clients) send(client, event);
+  if (event.t === "official:announcement") {
+    void deliverPush("all", { kind: "message", path: "/channels/@me/official", tag: `official-${event.announcement.id}` })
+      .catch(() => console.warn("[push] announcement delivery failed"));
+  }
 }
 
 async function serverMemberIds(serverId: number): Promise<number[]> {
@@ -685,6 +713,7 @@ async function countTransmitters(
 async function voiceJoin(
   client: Client,
   target: {
+    expectedCallId?: string;
     channelId?: number;
     conversationId?: number;
     initiated?: boolean;
@@ -785,6 +814,11 @@ async function voiceJoin(
     }
   }
 
+  if (target.expectedCallId && target.conversationId &&
+      ringingCall(target.conversationId, client.userId)?.callId !== target.expectedCallId) {
+    send(client, { t: "voice:denied", conversationId: target.conversationId, reason: "Esta chamada já terminou." });
+    return;
+  }
   let room = voiceRooms.get(roomKey);
   if (!room) {
     room = new Map();
@@ -1417,7 +1451,7 @@ async function handleEvent(client: Client, event: WSClientEvent) {
       }
       break;
     case "call:decline":
-      await declineDmCall(client, event.conversationId);
+      await declineDmCall(client.userId, event.conversationId);
       break;
     case "voice:state":
       await voiceStateUpdate(client, event);

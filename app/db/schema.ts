@@ -2001,3 +2001,27 @@ export type BotExecution = typeof botExecutions.$inferSelect;
 export type ExternalOauthState = typeof externalOauthStates.$inferSelect;
 export type LiveRoom = typeof liveRooms.$inferSelect;
 export type RichPresenceActivity = typeof richPresenceActivities.$inferSelect;
+
+export const pushIdentity = mysqlTable("push_identity", {
+  id: int("id").primaryKey(),
+  publicKey: varchar("publicKey", { length: 100 }).notNull(),
+  privateKey: varchar("privateKey", { length: 64 }).notNull(),
+});
+
+export const pushDevices = mysqlTable("push_devices", {
+  id: char("id", { length: 64 }).primaryKey(),
+  sessionId: varchar("sessionId", { length: 32 }).notNull().references(() => accountSessions.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull(),
+  p256dh: varchar("p256dh", { length: 100 }).notNull(),
+  auth: varchar("auth", { length: 32 }).notNull(),
+});
+
+export const androidDevices = mysqlTable("android_devices", {
+  sessionId: varchar("sessionId", {length: 32}).primaryKey().references(() => accountSessions.id, { onDelete: "cascade" }),
+  ticket: char("ticket", {length: 64}).unique(),
+  until: timestamp("until"),
+  secret: char("secret", {length: 64}).unique(),
+  token: varchar("token", {length: 1024}),
+  answer: char("answer", {length: 64}),
+  callId: varchar("callId", {length: 36}),
+});

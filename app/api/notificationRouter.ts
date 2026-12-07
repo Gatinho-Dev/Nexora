@@ -6,7 +6,22 @@ import * as schema from "@db/schema";
 import type { NotificationDTO } from "@contracts/types";
 import { toPublicUser } from "./utils/permissions";
 
+import { getPushIdentity, registerDevice, deviceInput } from "./services/androidPush";
+import { ringingCall, declineDmCall } from "./realtime";
+import { TRPCError } from "@trpc/server";
+
 export const notificationRouter = createRouter({
+  pushKey: authedQuery.query(async () => (await getPushIdentity()).publicKey),
+  subscribe: authedQuery.input(deviceInput).mutation(async ({ ctx, input }) => {
+    if (!ctx.sessionId) throw new TRPCError({ code: "UNAUTHORIZED" });
+    await registerDevice(ctx.sessionId, input);
+    return { ok: true };
+  }),
+  ringing: authedQuery.input(z.object({ conversationId: z.number().int().positive() })).query(({ ctx, input }) => ringingCall(input.conversationId, ctx.user.id)),
+  decline: authedQuery.input(z.object({ conversationId: z.number().int().positive(), callId: z.string().uuid() })).mutation(async ({ ctx, input }) => {
+    await declineDmCall(ctx.user.id, input.conversationId, input.callId);
+    return { ok: true };
+  }),
   list: authedQuery.query(async ({ ctx }): Promise<NotificationDTO[]> => {
     const db = getDb();
     const rows = await db

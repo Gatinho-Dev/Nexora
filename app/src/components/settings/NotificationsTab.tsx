@@ -1,3 +1,5 @@
+import { supportsAndroidPush, syncAndroidPush } from "@/lib/androidPush";
+import { trpc } from "@/providers/trpc";
 import { useState } from "react";
 import { toast } from "sonner";
 import { soundManager, type SoundEvent } from "@/lib/sound";
@@ -44,6 +46,10 @@ export function NotificationsTab() {
     messageGrouping,
   } = useSettingsStore(state => state.settings);
   const patch = useSettingsStore(state => state.patch);
+  const client = trpc.useUtils().client;
+  const pushClient = client.notification;
+  const [pushDisabled, setPushDisabled] = useState(() => localStorage.getItem("nexora-push-disabled") === "1");
+  const bindAndroid = trpc.android.ticket.useMutation({ onError: () => toast.error("Falha ao preparar o vínculo. Tente novamente.") });
   const supported = typeof Notification !== "undefined";
   const [permission, setPermission] = useState<
     "granted" | "denied" | "default" | "unsupported"
@@ -62,7 +68,10 @@ export function NotificationsTab() {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result === "granted") {
-        toast.success("Notificações do computador ativadas!");
+        localStorage.removeItem("nexora-push-disabled");
+        await syncAndroidPush(pushClient);
+        setPushDisabled(false);
+        toast.success("Notificações ativadas neste dispositivo.");
         localStorage.setItem("nexora-desktop-notif-asked", "1");
       }
     } catch {
@@ -81,24 +90,41 @@ export function NotificationsTab() {
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0">
             <p className="text-[13px] font-semibold text-white">
-              Notificações na área de trabalho
+              Notificações do dispositivo
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-[#B5BAC1]">
-              {permission === "granted"
+              {permission === "granted" && !pushDisabled
                 ? "Ativas: você recebe avisos do sistema quando a aba está em segundo plano."
                 : permission === "denied"
                   ? "Bloqueadas pelo navegador. Libere as notificações deste site nas permissões do navegador."
                   : permission === "unsupported"
                     ? "Seu navegador não suporta notificações."
-                    : "Receba avisos no PC mesmo com a Nexora em segundo plano."}
+                    : "Receba avisos neste dispositivo mesmo com a Nexora em segundo plano."}
             </p>
           </div>
           {permission === "granted" || permission === "unsupported" ? (
             <Switch
               disabled={permission === "unsupported"}
-              checked={permission === "granted"}
-              onCheckedChange={() => {
+              checked={permission === "granted" && !pushDisabled}
+              onCheckedChange={async checked => {
                 if (!supported) return;
+                if (supportsAndroidPush && permission === "granted") {
+                  if (checked) await enableDesktopNotifications();
+                  else {
+                    try {
+                      localStorage.setItem("nexora-push-disabled", "1");
+                      const registration = await navigator.serviceWorker.ready;
+                      await (await registration.pushManager.getSubscription())?.unsubscribe();
+                      await client.android.unlink.mutate();
+                      bindAndroid.reset();
+                      setPushDisabled(true);
+                    } catch {
+                      localStorage.removeItem("nexora-push-disabled");
+                      toast.error("Falha ao desativar as notificações.");
+                    }
+                  }
+                  return;
+                }
                 if (Notification.permission === "default") {
                   void enableDesktopNotifications();
                 } else if (Notification.permission === "denied") {
@@ -107,7 +133,7 @@ export function NotificationsTab() {
                   );
                 }
               }}
-              aria-label="Notificações na área de trabalho"
+              aria-label="Notificações do dispositivo"
             />
           ) : (
             <Button
@@ -120,6 +146,18 @@ export function NotificationsTab() {
           )}
         </div>
       </DiscordCard>
+
+      {supportsAndroidPush && !pushDisabled && (
+        <DiscordCard title="Chamadas no Android" description="Vincule o aplicativo instalado para receber chamadas com a tela bloqueada.">
+          <div className="p-4">
+            {bindAndroid.data ? (
+              <a className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-semibold text-primary-foreground"
+                href={`intent://bind/${bindAndroid.data}#Intent;scheme=nexora-device;package=cloud.nexorachat.android;end`}
+                onClick={() => setTimeout(() => bindAndroid.reset(), 1000)}>Abrir Nexora para vincular</a>
+            ) : <Button onClick={() => bindAndroid.mutate()} disabled={bindAndroid.isPending}>Vincular este aparelho</Button>}
+          </div>
+        </DiscordCard>
+      )}
 
       <DiscordCard
         title="Efeitos sonoros"

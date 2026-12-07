@@ -1,3 +1,4 @@
+import { syncAndroidPush, supportsAndroidPush } from "@/lib/androidPush";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ModalLoadingFallback } from "@/components/modals/ModalLoadingFallback";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -97,6 +98,22 @@ export function AppLayout() {
     return () => window.removeEventListener("nexora:session-revoked", show);
   }, []);
 
+  const pushClient = trpc.useUtils().client.notification;
+  useEffect(() => {
+    if (!user?.id || !supportsAndroidPush) return;
+    const sync = () => {
+      if (!document.hidden) void syncAndroidPush(pushClient).catch(() =>
+        toast.error("Falha ao ativar notificações. Tente novamente em Configurações."));
+    };
+    sync();
+    window.addEventListener("online", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [user?.id, pushClient]);
+
   // Solicita a permissão nativa assim que a sessão autenticada estiver pronta.
   // Alguns navegadores exigem um gesto do usuário; nesses casos, o toast vira
   // um fallback clicável para abrir o mesmo pedido de permissão.
@@ -121,7 +138,7 @@ export function AppLayout() {
         action: {
           label: "Ativar",
           onClick: () => {
-            void Notification.requestPermission();
+            void Notification.requestPermission().then(() => syncAndroidPush(pushClient)).catch(showPermissionFallback);
           },
         },
       });
@@ -130,13 +147,14 @@ export function AppLayout() {
     void Notification.requestPermission()
       .then(permission => {
         if (permission === "default") showPermissionFallback();
+        if (permission === "granted") return syncAndroidPush(pushClient);
       })
       .catch(showPermissionFallback);
 
     return () => {
       cancelled = true;
     };
-  }, [isLoading, user]);
+  }, [isLoading, user, pushClient]);
   const keyboardOffset = useKeyboardOffset(true);
   const quickSwitcherOpen = useAppStore(st => st.quickSwitcherOpen);
   const wsConnected = useAppStore(st => st.wsConnected);
