@@ -115,12 +115,16 @@ struct Communities: View {
             Records(method:"server.list") { s in
                 NavigationLink(s.text("name")) {
                     Records(method:"server.get",input:["serverId":s.number("id")],field:"channels") { c in
-                        Button { phone.room = Room(id:c.number("id"),name:c.text("name"),channel:true,voice:["VOICE","STAGE"].contains(c.text("type"))) } label:{
+                        if c.text("type") == "FORUM" {
+                            NavigationLink { Forum(channel:c) } label:{ Label(c.text("name"),systemImage:"text.bubble") }
+                        } else { Button { phone.room = Room(id:c.number("id"),name:c.text("name"),channel:true,voice:["VOICE","STAGE"].contains(c.text("type"))) } label:{
                             Label(c.text("name"),systemImage:c.text("type") == "TEXT" ? "number" : "speaker.wave.2")
+                        }
                         }
                     }.navigationTitle(s.text("name")).toolbar { NavigationLink { ServerTools(server:s) } label:{Label("Comunidade",systemImage:"slider.horizontal.3")} }
                 }
             }.navigationTitle("Comunidades").toolbar {
+                NavigationLink { Invite() } label:{Label("Convite",systemImage:"envelope")}
                 NavigationLink { Discover() } label:{Label("Explorar",systemImage:"safari")}
                 Button { creating = true } label:{Label("Criar comunidade",systemImage:"plus")}
             }.alert("Criar comunidade",isPresented:$creating) {
@@ -180,6 +184,16 @@ struct Account: View {
                     TextField("Nome",text:$name); TextField("Bio",text:$bio,axis:.vertical)
                     Button("Salvar perfil") { Task { do { try await API.rpc("account.updateProfile",["displayName":name,"bio":bio],post:true); phone.me = try await API.rpc("auth.me") as? Object } catch { phone.error = error.localizedDescription } } }
                 }
+                NavigationLink("Salvos e busca") { MessageLibrary() }
+                NavigationLink("Agendamentos") { Records(method:"advanced.messages.scheduled") { m in
+                    VStack(alignment:.leading) {
+                        Text(m.text("content")); Text(m.text("scheduledFor")).font(.caption)
+                        if ["PENDING","FAILED"].contains(m.text("state")) {
+                            Button("Cancelar envio",role:.destructive) { Task { do { try await API.rpc("advanced.messages.cancelScheduled",["id":m.number("id")],post:true); phone.revision += 1 } catch { phone.error = error.localizedDescription } } }
+                        }
+                    }
+                }.navigationTitle("Agendamentos") }
+                NavigationLink("Comunicados") { Records(method:"official.list",input:["limit":50],field:"items") { m in VStack(alignment:.leading) { Text(m.text("title")).font(.headline); Text(m.text("content")) } }.navigationTitle("Comunicados") }
                 NavigationLink("Notificações") { Records(method:"notification.list") { n in Text(n.text("content").isEmpty ? n.text("type") : n.text("content")) }.navigationTitle("Notificações") }
                 #if !PERSONAL_INSTALL
                 Button("Permitir notificações no iPhone") { Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) } }

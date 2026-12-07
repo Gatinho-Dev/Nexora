@@ -89,3 +89,54 @@ struct PollCard: View {
         }.onAppear { selected = Set(poll["myAnswerIds"] as? [Int] ?? []) }
     }
 }
+
+struct Forum: View {
+    let channel:Object
+    @EnvironmentObject var phone:Phone
+    @State private var posts:[Object] = []
+    @State private var counts:Object = [:]
+    @State private var more = false
+    @State private var draft = ""
+    @State private var sending = false
+    var body: some View {
+        List {
+            Section("Nova publicação") {
+                TextField("Escreva no fórum",text:$draft,axis:.vertical)
+                Button("Publicar") {
+                    sending = true
+                    Task {
+                        defer { sending = false }
+                        do {
+                            try await API.rpc("message.send",["channelId":channel.number("id"),"content":draft],post:true)
+                            draft = ""; await load()
+                        } catch { phone.error = error.localizedDescription }
+                    }
+                }.disabled(sending || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+            ForEach(posts,id:\.[key:"id"]) { post in
+                Button {
+                    phone.room = Room(id:channel.number("id"),name:channel.text("name"),channel:true,postID:post.number("id"))
+                } label: {
+                    VStack(alignment:.leading) {
+                        Text(post.object("author").displayName).font(.caption)
+                        Text(post.text("content")).lineLimit(3)
+                        Text("Respostas · " + String(counts.number(String(post.number("id"))))).font(.caption)
+                    }
+                }
+            }
+            if more { Button("Publicações anteriores") { Task { await load(older:true) } } }
+        }.navigationTitle(channel.text("name")).task(id:phone.revision) { await load() }
+    }
+    func load(older:Bool = false) async {
+        var input:Object = ["channelId":channel.number("id"),"limit":50]
+        if older { input["before"] = posts.last?.number("id") }
+        do {
+            let result = try await API.rpc("forum.posts",input) as? Object
+            guard !Task.isCancelled else { return }
+            let rows = result?["posts"] as? [Object] ?? []
+            let seen = Set(posts.map{$0.number("id")})
+            posts = older ? posts + rows.filter{!seen.contains($0.number("id"))} : rows
+            counts.merge(result?.object("replyCounts") ?? [:]) { _, new in new }; more = rows.count == 50
+        } catch { if !Task.isCancelled { phone.error = error.localizedDescription } }
+    }
+}

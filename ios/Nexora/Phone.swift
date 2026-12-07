@@ -94,9 +94,12 @@ import AVFAudio
         case "session:revoked": reset()
         case "call:state":
             if e.text("state") == "ringing", active == nil, e.number("initiatorId") != me?.number("id") { ringing = e }
-            if e.text("state") != "ringing", ringing?.text("callId") == e.text("callId") { ringing = nil }
+            if e.text("state") != "ringing", ringing?.text("callId") == e.text("callId") {
+                ringing = nil
+                if active == nil, systemCall != nil { finishCall() }
+            }
             if e.text("state") == "ended", active?.id == e.number("conversationId"), active?.channel == false { finishCall() }
-        case "message:new","message:update","message:delete","reaction","notification","friends:refresh","dm:refresh": revision += 1
+        case "forum:refresh","message:new","message:update","message:delete","reaction","notification","friends:refresh","dm:refresh": revision += 1
         default: break
         }
     }
@@ -128,6 +131,7 @@ import AVFAudio
     func decline() {
         if let ringing { send(["t":"call:decline","conversationId":ringing.number("conversationId")]) }
         ringing = nil
+        if systemCall != nil { finishCall() }
     }
     func accept(_ event: Object) async throws {
         try await join(Room(id:event.number("conversationId"),name:"Chamada",channel:false),camera:false,expected:event.text("callId"))
@@ -161,6 +165,9 @@ import AVFAudio
     func application(_ application: UIApplication,didReceiveRemoteNotification info:[AnyHashable:Any],fetchCompletionHandler completion:@escaping(UIBackgroundFetchResult)->Void) {
         if let systemCall,info["tag"] as? String == "call-"+systemCall.uuidString.lowercased(), active == nil || info["callEnded"] as? Bool == true { ringing = nil; finishCall() }
         completion(.noData)
+    }
+    func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler completion:@escaping(UNNotificationPresentationOptions)->Void) {
+        completion([.banner,.list,.sound])
     }
     func userNotificationCenter(_ center:UNUserNotificationCenter,didReceive response:UNNotificationResponse,withCompletionHandler completion:@escaping()->Void) {
         if let path = response.notification.request.content.userInfo["path"] as? String, let parts = URLComponents(string:path)?.path.split(separator:"/"),parts.count == 3,let id = Int(parts[2]) {

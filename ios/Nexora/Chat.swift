@@ -29,17 +29,21 @@ struct Chat: View {
                                 if m.number("replyToId") > 0 { Text(m.object("replyTo").text("content")).font(.caption).lineLimit(1) }
                                 if !m.text("content").isEmpty { Text(m.text("content")).textSelection(.enabled) }
                                 ForEach(m["attachments"] as? [Object] ?? [],id:\.[key: "id"]) { a in
-                                    if a["allowReveal"] as? Bool == true || (a.text("moderationStatus") == "approved" && a["sensitive"] as? Bool != true && a["adultOnly"] as? Bool != true) {
-                                        if let url = URL(string:a.text("url"),relativeTo:API.origin)?.absoluteURL, url.scheme == "https" {
+                                    let status = a.text("moderationStatus")
+                                    if let url = URL(string:a.text("url"),relativeTo:API.origin)?.absoluteURL, url.scheme == "https", ["approved","sensitive"].contains(status) {
+                                        if status == "approved" && a["sensitive"] as? Bool != true && a["adultOnly"] as? Bool != true {
                                             Link(a.text("filename"),destination:url)
-                                        }
-                                    } else { Text("Anexo protegido").font(.caption) }
+                                        } else if a["allowReveal"] as? Bool == true {
+                                            DisclosureGroup("Conteúdo sensível") { Link(a.text("filename"),destination:url) }
+                                        } else { Text("Anexo protegido").font(.caption) }
+                                    } else { Text(status == "processing" ? "Verificando anexo…" : "Anexo indisponível").font(.caption) }
                                 }
                                 let reactions = m["reactions"] as? [Object] ?? []
                                 if !reactions.isEmpty { Text(reactions.map { $0.text("emoji") + " " + String($0.number("count")) }.joined(separator:"  ")).font(.caption) }
                                 if let poll = m["poll"] as? Object { PollCard(poll:poll) }
                             }.id(m.number("id")).contextMenu {
-                                Button("Responder") { reply = m.number("id"); edit = nil }
+                                Button("Salvar mensagem") { mutate("advanced.messages.save",["messageId":m.number("id")]) }
+                                if room.postID == nil { Button("Responder") { reply = m.number("id"); edit = nil } }
                                 Button("Curtir") { mutate("message.addReaction",["messageId":m.number("id"),"emoji":"👍"]) }
                                 if m.number("authorId") == phone.me?.number("id") {
                                     Button("Editar") { edit = m.number("id"); draft = m.text("content"); reply = nil }
@@ -61,6 +65,7 @@ struct Chat: View {
         }.navigationTitle(room.name).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu {
+                NavigationLink("Agendar mensagem") { ScheduleMessage(room:room,content:draft) }
                 NavigationLink("Criar enquete") { NewPoll(room:room) }
                 if room.channel && room.threadID == nil { NavigationLink("Tópicos") { Threads(room:room) } }
             } label:{Label("Opções",systemImage:"ellipsis")}
@@ -78,6 +83,14 @@ struct Chat: View {
     func start(_ camera:Bool) { Task { do { try await phone.join(room,camera:camera) } catch { failure = error.localizedDescription } } }
     func mutate(_ method:String,_ input:Object) { Task { do { try await API.rpc(method,input,post:true); await load() } catch { failure = error.localizedDescription } } }
     func load(older:Bool = false) async {
+        if let postID = room.postID {
+            do {
+                let result = try await API.rpc("forum.thread",["channelId":room.id,"postId":postID]) as? Object
+                guard !Task.isCancelled, let post = result?["post"] as? Object else { return }
+                messages = [post] + (result?["replies"] as? [Object] ?? [])
+            } catch { if !Task.isCancelled { failure = error.localizedDescription } }
+            return
+        }
         var input = room.input; input["limit"] = 50; if let id = room.threadID { input["threadId"] = id } else if room.channel { input["threadId"] = 0 }
         if older { input["before"] = messages.first?.number("id") }
         do {
@@ -85,8 +98,12 @@ struct Chat: View {
             guard !Task.isCancelled else { return }
             let rows = result["messages"] as? [Object] ?? []
             if older { let seen = Set(messages.map{$0.number("id")}); messages.insert(contentsOf:rows.filter{!seen.contains($0.number("id"))},at:0) }
-            else { messages = rows }
-            more = result["hasMore"] as? Bool ?? false
+            else if let first = rows.first, result["hasMore"] as? Bool == true {
+                let history = messages.filter { $0.number("id") < first.number("id") }
+                messages = history + rows
+                if history.isEmpty { more = true }
+            } else { messages = rows; more = false }
+            if older { more = result["hasMore"] as? Bool ?? false }
             if let id = messages.last?.number("id"),id > lastRead {
                 var mark = room.input; mark["lastMessageId"] = id
                 try await API.rpc("message.markRead",mark,post:true); lastRead = id
@@ -99,7 +116,7 @@ struct Chat: View {
             if let edit { try await API.rpc("message.edit",["messageId":edit,"content":draft],post:true) }
             else {
                 var input = room.input; input["content"] = draft; input["clientNonce"] = nonce.uuidString
-                input["threadId"] = room.threadID; input["replyToId"] = reply; if let fileID { input["attachmentIds"] = [fileID] }
+                input["threadId"] = room.threadID; input["replyToId"] = room.postID ?? reply; if let fileID { input["attachmentIds"] = [fileID] }
                 try await API.rpc("message.send",input,post:true)
             }
             draft = ""; reply = nil; edit = nil; fileID = nil; nonce = UUID(); await load()
