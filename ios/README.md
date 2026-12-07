@@ -1,6 +1,6 @@
 # Nexora para iPhone e iPad
 
-O cliente SwiftUI abre a sessão do Nexora em WebKit. A barra Liquid Glass dá acesso às conversas, à descoberta de comunidades e às notificações. Com SDK 27 e iOS 27, telas largas usam ArrangementView e um painel de navegação adaptativo.
+O cliente SwiftUI abre a sessão do Nexora em WebKit. A barra Liquid Glass dá acesso às conversas, à descoberta de comunidades e às notificações. Com SDK 27 e iOS 27.1 ou posterior, telas largas usam ArrangementView e um painel de navegação adaptativo.
 
 ## Compilação e distribuição
 

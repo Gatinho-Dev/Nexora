@@ -15,7 +15,7 @@ struct Home: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
         Group {
-            if #available(iOS 27.0, *) {
+            if #available(iOS 27.1, *) {
                 NavigationStack {
                     surface.toolbar {
                         ToolbarItem(placement: .bottomBar) { conversations }.axisBehavior(.verticalPreferred)
@@ -59,7 +59,7 @@ struct Home: View {
         }
     }
     @ViewBuilder private var content: some View {
-        if #available(iOS 27.0, *), sizeClass == .regular {
+        if #available(iOS 27.1, *), sizeClass == .regular {
             ArrangementView {
                 Browser(phone: phone)
             } secondary: {
