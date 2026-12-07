@@ -43,6 +43,7 @@ struct Login: View {
                         } catch { phone.error = error.localizedDescription }
                     }
                 }.buttonStyle(.glassProminent).disabled(busy || identifier.isEmpty || password.isEmpty)
+                if !registering { NavigationLink("Esqueci minha senha") { PasswordRecovery() } }
             }.navigationTitle("Nexora")
         }
     }
@@ -184,6 +185,7 @@ struct Account: View {
                     TextField("Nome",text:$name); TextField("Bio",text:$bio,axis:.vertical)
                     Button("Salvar perfil") { Task { do { try await API.rpc("account.updateProfile",["displayName":name,"bio":bio],post:true); phone.me = try await API.rpc("auth.me") as? Object } catch { phone.error = error.localizedDescription } } }
                 }
+                NavigationLink("Privacidade e sessões") { PrivacySettings() }
                 NavigationLink("Salvos e busca") { MessageLibrary() }
                 NavigationLink("Agendamentos") { Records(method:"advanced.messages.scheduled") { m in
                     VStack(alignment:.leading) {

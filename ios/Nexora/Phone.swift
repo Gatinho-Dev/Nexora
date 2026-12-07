@@ -37,6 +37,7 @@ import AVFAudio
     }
     func restore() async {
         defer { loading = false }
+        guard HTTPCookieStorage.shared.cookies(for:API.origin)?.contains(where:{ $0.name == "nexora_sid" }) == true else { me = nil; return }
         do { me = try await API.rpc("auth.me") as? Object; connect(); registerTokens() }
         catch let failure as ServiceError where failure.status == 401 { me = nil }
         catch { self.error = error.localizedDescription }

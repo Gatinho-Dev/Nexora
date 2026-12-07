@@ -24,3 +24,21 @@ targets:
         INFOPLIST_FILE: Nexora/Info.plist
         CODE_SIGN_ENTITLEMENTS: Nexora/Nexora.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
+  NexoraUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [NexoraUITests]
+    dependencies:
+      - target: Nexora
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cloud.nexorachat.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Nexora
+schemes:
+  Nexora:
+    build:
+      targets:
+        Nexora: all
+    test:
+      targets: [NexoraUITests]
