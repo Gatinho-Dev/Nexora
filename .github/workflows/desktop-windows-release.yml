@@ -1,0 +1,77 @@
+name: Nexora Desktop Windows Release
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Build and publish Windows installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nexora-desktop/package-lock.json
+
+      - name: Read and verify version
+        id: version
+        shell: pwsh
+        run: |
+          $version = node -p "require('./nexora-desktop/package.json').version"
+          if ($env:GITHUB_REF_NAME -ne "desktop-v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match Desktop version $version."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Install dependencies
+        working-directory: nexora-desktop
+        run: npm ci
+
+      - name: Build Windows installer
+        working-directory: nexora-desktop
+        run: npm run package:windows
+
+      - name: Prepare release files
+        shell: pwsh
+        working-directory: nexora-desktop
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Get-ChildItem release -File |
+            Where-Object { $_.Name -ne "builder-debug.yml" } |
+            Copy-Item -Destination release-assets
+          $files = Get-ChildItem release-assets -File
+          if (-not ($files | Where-Object { $_.Name -like "*.exe" })) {
+            throw "The Windows installer was not generated."
+          }
+          $checksums = $files | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          }
+          $checksums | Set-Content -Path release-assets/checksums-sha256.txt -Encoding utf8NoBOM
+
+      - name: Publish GitHub prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          assets=(nexora-desktop/release-assets/*)
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Nexora Desktop $VERSION para Windows (prévia)" \
+            --notes "Pré-lançamento Windows do Nexora Desktop $VERSION. Esta versão ainda é parcial e não foi validada em uma instalação Windows real. O instalador não possui assinatura digital; use somente para avaliação. Não é uma versão final do produto." \
+            --prerelease
