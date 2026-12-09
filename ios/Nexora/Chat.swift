@@ -16,6 +16,7 @@ struct Chat: View {
     @State private var failure: String?
     @State private var nonce = UUID()
     @State private var lastRead = 0
+    @State private var report:ReportTarget?
     var body: some View {
         VStack(spacing:0) {
             CallBar()
@@ -42,6 +43,7 @@ struct Chat: View {
                                 if !reactions.isEmpty { Text(reactions.map { $0.text("emoji") + " " + String($0.number("count")) }.joined(separator:"  ")).font(.caption) }
                                 if let poll = m["poll"] as? Object { PollCard(poll:poll) }
                             }.id(m.number("id")).contextMenu {
+                                Button("Denunciar mensagem") { report = ReportTarget(id:m.number("id")) }
                                 Button("Salvar mensagem") { mutate("advanced.messages.save",["messageId":m.number("id")]) }
                                 if room.postID == nil { Button("Responder") { reply = m.number("id"); edit = nil } }
                                 Button("Curtir") { mutate("message.addReaction",["messageId":m.number("id"),"emoji":"👍"]) }
@@ -76,6 +78,7 @@ struct Chat: View {
             }
         }.task(id:phone.revision) { await load() }
         .onChange(of:draft) { _,_ in nonce = UUID() }
+        .sheet(item:$report) { target in NavigationStack { ReportMessage(target:target) } }
         .fileImporter(isPresented:$picking,allowedContentTypes:[.data]) { result in
             Task { do { busy = true; defer { busy = false }; let url = try result.get(); fileID = try await upload(url); filename = url.lastPathComponent; nonce = UUID() } catch { failure = error.localizedDescription } }
         }.alert("Conversa",isPresented:Binding(get:{failure != nil},set:{if !$0 { failure = nil }})) { Button("OK") {} } message:{Text(failure ?? "")}

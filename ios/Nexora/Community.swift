@@ -29,9 +29,17 @@ struct ServerTools: View {
     @State private var permissions = [String]()
     var body: some View {
         Form {
-            NavigationLink("Membros") { Records(method:"server.get",input:["serverId":server.number("id")],field:"members") { m in Text(m.object("user").displayName) } }
+            NavigationLink("Membros") { Records(method:"server.get",input:["serverId":server.number("id")],field:"members") { m in MemberControls(serverID:server.number("id"),member:m,permissions:permissions) } }
+            if permissions.contains("MANAGE_SERVER") || permissions.contains("ADMINISTRATOR") {
+                NavigationLink("Registro de auditoria") {
+                    Records(method:"server.auditLog",input:["serverId":server.number("id")],field:"items") { item in
+                        VStack(alignment:.leading) { Text(item.text("action")); Text(item.object("actor").displayName).font(.caption) }
+                    }.navigationTitle("Registro de auditoria")
+                }
+            }
             NavigationLink("Eventos") { Records(method:"server.listEvents",input:["serverId":server.number("id")]) { e in VStack(alignment:.leading) { Text(e.text("name")); Text(e.text("startsAt")).font(.caption) } } }
             if permissions.contains("MANAGE_CHANNELS") || permissions.contains("ADMINISTRATOR") {
+                NavigationLink("Criar evento") { CreateEvent(serverID:server.number("id")) }
                 Section("Novo canal") {
                     TextField("Nome",text:$channel)
                     Picker("Tipo",selection:$type) { Text("Texto").tag("TEXT"); Text("Voz").tag("VOICE"); Text("Fórum").tag("FORUM"); Text("Palco").tag("STAGE") }
