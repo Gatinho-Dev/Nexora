@@ -12,7 +12,7 @@ final class Media: NSObject, ObservableObject, RTCPeerConnectionDelegate {
     private var capture: RTCCameraVideoCapturer?
     @Published var remote = [Int:RTCVideoTrack]()
     private var emit: ((Int,Object)->Void)?
-    private var myID = 0
+    private var initiates: (Int) -> Bool = { _ in false }
     private let constraints = RTCMediaConstraints(mandatoryConstraints:nil,optionalConstraints:nil)
     @MainActor func start(camera: Bool, send:@escaping(Int,Object)->Void) async throws {
         emit = send
@@ -50,11 +50,11 @@ final class Media: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         if let localVideo { pc.add(localVideo,streamIds:["nexora"]) }
         return pc
     }
-    func participants(_ ids:[Int],me:Int) {
-        myID = me
+    func participants(_ ids:[Int],me:Int,offerTo:((Int)->Bool)? = nil) {
+        initiates = offerTo ?? { me > $0 }
         for id in Array(peers.keys) where !ids.contains(id) { peers.removeValue(forKey:id)?.close(); remote.removeValue(forKey:id); waiting.removeValue(forKey:id) }
         for id in ids where id != me && peers[id] == nil {
-            guard let pc = peer(id), me > id else { continue }
+            guard let pc = peer(id), initiates(id) else { continue }
             pc.offer(for:constraints) { desc,_ in if let desc { self.publish(desc,pc,id,"offer") } }
         }
     }
@@ -67,7 +67,7 @@ final class Media: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         guard let pc = peer(id) else { return }
         if let d = data["description"] as? Object {
             let offer = d.text("type") == "offer"
-            if offer && pc.signalingState != .stable && myID > id { return }
+            if offer && pc.signalingState != .stable && initiates(id) { return }
             pc.setRemoteDescription(RTCSessionDescription(type:offer ? .offer : .answer,sdp:d.text("sdp"))) { err in
                 guard err == nil else { return }
                 DispatchQueue.main.async {

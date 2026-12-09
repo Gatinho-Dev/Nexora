@@ -48,6 +48,7 @@ struct Login: View {
                         } catch { phone.error = error.localizedDescription }
                     }
                 }.buttonStyle(.glassProminent).disabled(busy || identifier.isEmpty || password.isEmpty)
+                NavigationLink("Nexora Live") { LiveRoom() }
                 if !registering { NavigationLink("Esqueci minha senha") { PasswordRecovery() } }
             }.navigationTitle("Nexora")
         }
@@ -130,6 +131,7 @@ struct Communities: View {
                     }.navigationTitle(s.text("name")).toolbar { NavigationLink { ServerTools(server:s) } label:{Label("Comunidade",systemImage:"slider.horizontal.3")} }
                 }
             }.navigationTitle("Comunidades").toolbar {
+                NavigationLink { LiveRoom() } label:{Label("Nexora Live",systemImage:"dot.radiowaves.left.and.right")}
                 NavigationLink { Invite() } label:{Label("Convite",systemImage:"envelope")}
                 NavigationLink { Discover() } label:{Label("Explorar",systemImage:"safari")}
                 Button { creating = true } label:{Label("Criar comunidade",systemImage:"plus")}
