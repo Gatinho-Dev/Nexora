@@ -14,6 +14,8 @@ import AVFAudio
     @Published var ringing: Object?
     @Published var active: Room?
     @Published var muted = false
+    @Published var audience = false
+    @Published var handRaised = false
     @Published var video = false
     @Published var selectedTab = 0
     var media = Media()
@@ -88,7 +90,15 @@ import AVFAudio
             }
             notifyCaller = false
         case "voice:participants":
-            if let r = active, e.number(r.key) == r.id { media.participants((e["participants"] as? [Object] ?? []).map { $0.number("userId") }, me:me?.number("id") ?? 0) }
+            if let r = active, e.number(r.key) == r.id {
+                let participants = e["participants"] as? [Object] ?? []
+                let myID = me?.number("id") ?? 0
+                let own = participants.first { $0.number("userId") == myID }
+                audience = r.stage && own?["speaker"] as? Bool != true
+                if audience { muted = true; media.mute(true) }
+                else { handRaised = false }
+                media.participants(participants.map { $0.number("userId") },me:myID)
+            }
         case "signal":
             if let r = active, e.number(r.key) == r.id { media.signal(from:e.number("from"),data:e.object("data")) }
         case "voice:denied": error = e.text("reason"); finishCall()
@@ -107,18 +117,29 @@ import AVFAudio
     func join(_ target: Room, camera: Bool, expected: String? = nil) async throws {
         guard await AVAudioApplication.requestRecordPermission() else { throw ServiceError("Permita o microfone nos ajustes do iPhone.") }
         if active != nil { leave() }
-        active = target; muted = false; video = camera; ringing = nil
+        active = target; audience = target.stage; muted = target.stage; handRaised = false; video = camera && !target.stage; ringing = nil
         notifyCaller = expected == nil
         do {
-            try await media.start(camera:camera) { [weak self] to,data in
+            try await media.start(camera:video) { [weak self] to,data in
                 guard let self, let r = self.active, let sid = self.voiceID else { return }
                 self.send(["t":"signal",r.key:r.id,"voiceSessionId":sid,"to":to,"data":data])
             }
         } catch { finishCall(); throw error }
         guard active == target else { return }
-        var event: Object = ["t":"voice:join",target.key:target.id,"initiated":expected == nil,"video":camera]
+        media.mute(muted)
+        var event: Object = ["t":"voice:join",target.key:target.id,"initiated":expected == nil,"video":video]
         if let expected { event["expectedCallId"] = expected }
         send(event)
+    }
+    func setMuted(_ value:Bool) {
+        guard !audience else { return }
+        muted = value; media.mute(value)
+        if let voiceID { send(["t":"voice:state","voiceSessionId":voiceID,"muted":value]) }
+    }
+    func raiseHand() {
+        guard let active, audience else { return }
+        handRaised.toggle()
+        send(["t":"stage:hand","channelId":active.id,"raised":handRaised])
     }
     func leave() {
         if let voiceID { send(["t":"voice:leave","voiceSessionId":voiceID]) }

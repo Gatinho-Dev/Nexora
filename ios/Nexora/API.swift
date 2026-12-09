@@ -44,6 +44,7 @@ struct Room: Identifiable, Hashable {
     var group = false
     var voice = false
     var postID: Int? = nil
+    var stage = false
     var key: String { channel ? "channelId" : "conversationId" }
     var input: Object { [key:id] }
 }

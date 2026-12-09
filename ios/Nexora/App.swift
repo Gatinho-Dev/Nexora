@@ -124,7 +124,7 @@ struct Communities: View {
                     Records(method:"server.get",input:["serverId":s.number("id")],field:"channels") { c in
                         if c.text("type") == "FORUM" {
                             NavigationLink { Forum(channel:c) } label:{ Label(c.text("name"),systemImage:"text.bubble") }
-                        } else { Button { phone.room = Room(id:c.number("id"),name:c.text("name"),channel:true,voice:["VOICE","STAGE"].contains(c.text("type"))) } label:{
+                        } else { Button { phone.room = Room(id:c.number("id"),name:c.text("name"),channel:true,voice:["VOICE","STAGE"].contains(c.text("type")),stage:c.text("type") == "STAGE") } label:{
                             Label(c.text("name"),systemImage:c.text("type") == "TEXT" ? "number" : "speaker.wave.2")
                         }
                         }
@@ -220,7 +220,8 @@ struct CallBar: View {
         } else if let active = phone.active {
             VStack {
                 CallVideos(media:phone.media)
-                HStack { Text(active.name); Button(phone.muted ? "Ativar mic." : "Silenciar") { phone.muted.toggle(); phone.media.mute(phone.muted) }; Button("Desligar",role:.destructive) { phone.leave() } }
+                HStack { Text(active.name); if phone.audience { Button(phone.handRaised ? "Abaixar mão" : "Levantar mão") { phone.raiseHand() } }
+                    else { Button(phone.muted ? "Ativar mic." : "Silenciar") { phone.setMuted(!phone.muted) } }; Button("Desligar",role:.destructive) { phone.leave() } }
             }.padding(8).glassEffect()
         }
     }

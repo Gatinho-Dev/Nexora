@@ -74,7 +74,7 @@ struct Chat: View {
             Button("Fechar") { phone.room = nil }
             if !room.channel || room.voice {
                 Button("Ligar",systemImage:"phone") { start(false) }
-                Button("Vídeo",systemImage:"video") { start(true) }
+                if !room.stage { Button("Vídeo",systemImage:"video") { start(true) } }
             }
         }.task(id:phone.revision) { await load() }
         .onChange(of:draft) { _,_ in nonce = UUID() }
