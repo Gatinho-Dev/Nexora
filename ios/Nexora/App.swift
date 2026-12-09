@@ -4,14 +4,19 @@ import UserNotifications
 @main struct NexoraApp: App {
     @UIApplicationDelegateAdaptor(Phone.self) var phone
     var body: some Scene {
-        WindowGroup {
+        WindowGroup { SessionRoot().environmentObject(phone) }
+    }
+}
+
+struct SessionRoot: View {
+    @EnvironmentObject var phone: Phone
+    var body: some View {
             Group {
                 if phone.loading { ProgressView("Abrindo Nexora") }
                 else if phone.me == nil { Login() }
                 else { Workspace() }
-            }.environmentObject(phone).task { if phone.loading { await phone.restore() } }
+            }.task { if phone.loading { await phone.restore() } }
             .alert("Nexora",isPresented:Binding(get:{phone.error != nil},set:{ if !$0 { phone.error = nil } })) { Button("OK") {} } message:{Text(phone.error ?? "")}
-        }
     }
 }
 
@@ -28,8 +33,8 @@ struct Login: View {
         NavigationStack {
             Form {
                 Picker("Conta",selection:$registering) { Text("Entrar").tag(false); Text("Criar conta").tag(true) }.pickerStyle(.segmented)
-                TextField(registering ? "Nome de usuário" : "Usuário ou e-mail",text:$identifier).textInputAutocapitalization(.never).autocorrectionDisabled()
-                if registering { TextField("Nome de exibição",text:$name) }
+                TextField(registering ? "Nome de usuário" : "Usuário ou e-mail",text:$identifier).accessibilityIdentifier("account.identifier").textInputAutocapitalization(.never).autocorrectionDisabled()
+                if registering { TextField("Nome de exibição",text:$name).accessibilityIdentifier("account.displayName") }
                 SecureField("Senha",text:$password).textContentType(registering ? .newPassword : .password)
                 if mfa { TextField("Código de autenticação",text:$code).textContentType(.oneTimeCode) }
                 Button(registering ? "Criar conta" : "Entrar") {
