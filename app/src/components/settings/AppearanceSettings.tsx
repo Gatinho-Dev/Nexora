@@ -243,7 +243,7 @@ export function AppearanceTab() {
               <p className="text-xs font-bold text-white">Nexora</p>
               <p
                 style={{ fontSize: appearance.messageTextSize }}
-                className="mt-1 leading-relaxed text-bodyx"
+                className="mt-1 leading-relaxed text-[#dbdee1]"
               >
                 Esta é uma prévia das suas mensagens.
               </p>

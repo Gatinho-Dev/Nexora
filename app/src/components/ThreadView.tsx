@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
 import { WorkspaceError } from "./WorkspaceHeader";
 import { trpc } from "@/providers/trpc";
 import { Avatar } from "@/components/Avatar";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
+import type { AppOutletContext } from "@/lib/appOutletContext";
 
 /**
  * Thread view: /channels/:serverId/:channelId/t/:threadId
@@ -24,6 +25,8 @@ export function ThreadView({
 }) {
   const params = useParams();
   const navigate = useNavigate();
+  const outlet = useOutletContext<AppOutletContext | undefined>();
+  const openProfile = onOpenProfile ?? outlet?.onOpenProfile;
   const channelId = Number(params.channelId);
   const threadId = Number(params.threadId);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -76,8 +79,9 @@ export function ThreadView({
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-panel px-3 select-none">
           <button
             onClick={() => navigate(`/channels/${serverId}/${channelId}`)}
-            className="rounded p-1 text-muted2 hover:bg-white/10 hover:text-foreground"
+            className="rounded p-1 text-muted2 hover:bg-white/10 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
             title="Voltar ao canal"
+            aria-label="Voltar ao canal"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -128,7 +132,7 @@ export function ThreadView({
                   myId={me?.id ?? 0}
                   canManageMessages={false}
                   onJumpTo={id => setSearchParams({ message: String(id) })}
-                  onOpenProfile={onOpenProfile}
+                  onOpenProfile={openProfile}
                 />
               ))}
             </div>

@@ -51,6 +51,7 @@ export function validVoiceOutbound(value: unknown): value is Record<string, unkn
         target(event.to) && (event.to as number) > 0 &&
         target(event.channelId) && target(event.conversationId) &&
         atMostOneRoom(event) &&
+        (event.channelId !== undefined) !== (event.conversationId !== undefined) &&
         sessionId(event.voiceSessionId) &&
         typeof event.data === "object" && event.data !== null &&
         JSON.stringify(event.data).length <= 64 * 1024

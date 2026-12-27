@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,10 @@ import { PasswordField } from "@/components/auth/PasswordField";
 import { LoginAlternatives } from "@/components/auth/LoginAlternatives";
 import { AccountScreen } from "@/components/auth/AccountScreen";
 import { Seo } from "@/lib/seo";
+import {
+  postLoginPath,
+  registerPathWithRedirect,
+} from "@/lib/safeRedirect";
 
 const GENERIC_ERROR =
   "Não foi possível entrar no momento. Tente novamente em instantes.";
@@ -23,6 +27,8 @@ type FieldErrors = { identifier?: string; password?: string; code?: string };
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const destination = postLoginPath(location.search);
   const utils = trpc.useUtils();
   const { data: user } = trpc.auth.me.useQuery(undefined, {
     staleTime: 300_000,
@@ -42,9 +48,9 @@ export default function Login() {
 
   useEffect(() => {
     if (user && !needsTwoFactor) {
-      navigate("/channels/@me", { replace: true });
+      navigate(destination, { replace: true });
     }
-  }, [user, navigate, needsTwoFactor]);
+  }, [user, navigate, needsTwoFactor, destination]);
 
   const login = trpc.account.login.useMutation({
     onSuccess: async result => {
@@ -55,7 +61,7 @@ export default function Login() {
         return;
       }
       await utils.auth.me.invalidate();
-      navigate("/channels/@me", { replace: true });
+      navigate(destination, { replace: true });
     },
     onError: error => {
       setServerError(friendlyError(error.message, error.data?.code));
@@ -68,8 +74,8 @@ export default function Login() {
 
   const handleAuthenticated = useCallback(async () => {
     await utils.auth.me.invalidate();
-    navigate("/channels/@me", { replace: true });
-  }, [navigate, utils]);
+    navigate(destination, { replace: true });
+  }, [navigate, utils, destination]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -294,7 +300,9 @@ export default function Login() {
         <p className="mt-6 text-sm text-muted2">
           Não tem uma conta?{" "}
           <Link
-            to="/register"
+            to={registerPathWithRedirect(
+              new URLSearchParams(location.search).get("redirect") ?? ""
+            )}
             className="font-medium text-[#00A8FC] transition-colors hover:text-[#4dbaff] hover:underline"
           >
             Criar conta

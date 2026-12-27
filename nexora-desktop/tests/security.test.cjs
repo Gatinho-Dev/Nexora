@@ -91,6 +91,9 @@ test('voice outbound events accept only the documented, bounded shapes', () => {
   assert.equal(validVoiceOutbound({ t: 'voice:state', muted: true, voiceSessionId: 'abc' }), true);
   assert.equal(validVoiceOutbound({ t: 'voice:state', muted: 'yes' }), false);
   assert.equal(validVoiceOutbound({ t: 'signal', to: 3, channelId: 5, data: { candidate: null } }), true);
+  assert.equal(validVoiceOutbound({ t: 'signal', to: 3, conversationId: 9, data: { candidate: null } }), true);
+  assert.equal(validVoiceOutbound({ t: 'signal', to: 3, data: { candidate: null } }), false);
+  assert.equal(validVoiceOutbound({ t: 'signal', to: 3, channelId: 5, conversationId: 9, data: {} }), false);
   assert.equal(validVoiceOutbound({ t: 'signal', to: 0, channelId: 5, data: {} }), false);
   assert.equal(validVoiceOutbound({ t: 'signal', to: 3, channelId: 5, data: 'x'.repeat(70 * 1024) }), false);
   assert.equal(validVoiceOutbound({ t: 'typing', channelId: 5 }), false);

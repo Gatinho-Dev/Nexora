@@ -4,6 +4,9 @@ import { hasStoredListenSession } from "@/cider/sessionKey";
 
 const SavedMessagesPage = lazy(() => import("./pages/SavedMessagesPage").then(m => ({ default: m.SavedMessagesPage })));
 const GlobalSearchPage = lazy(() => import("./pages/GlobalSearchPage").then(m => ({ default: m.GlobalSearchPage })));
+const FavoritesPage = lazy(() => import("./pages/FavoritesPage").then(m => ({ default: m.FavoritesPage })));
+const FollowedThreadsPage = lazy(() => import("./pages/FollowedThreadsPage").then(m => ({ default: m.FollowedThreadsPage })));
+const ScheduledMessagesPage = lazy(() => import("./pages/ScheduledMessagesPage").then(m => ({ default: m.ScheduledMessagesPage })));
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Login = lazy(() => import("./pages/Login"));
@@ -336,6 +339,9 @@ export default function App() {
         />
         <Route path="/channels/@me/saved" element={<Deferred><SavedMessagesPage /></Deferred>} />
         <Route path="/channels/@me/search" element={<Deferred><GlobalSearchPage /></Deferred>} />
+        <Route path="/channels/@me/favorites" element={<Deferred><FavoritesPage /></Deferred>} />
+        <Route path="/channels/@me/threads" element={<Deferred><FollowedThreadsPage /></Deferred>} />
+        <Route path="/channels/@me/scheduled" element={<Deferred><ScheduledMessagesPage /></Deferred>} />
         <Route
           path="/channels/@me/:conversationId"
           element={

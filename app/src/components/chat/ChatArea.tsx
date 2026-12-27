@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Avatar } from "../Avatar";
 import { NexoraOrb } from "@/components/effects/NexoraOrb";
+import { toast } from "sonner";
 
 type Props = {
   channelId?: number;
@@ -284,6 +285,9 @@ export function ChatArea({
           requestAnimationFrame(() => {
             el.scrollTop = el.scrollHeight - prevHeight;
           });
+        })
+        .catch(() => {
+          toast.error("Não foi possível carregar mensagens anteriores.");
         })
         .finally(() => setLoadingOlder(false));
     }

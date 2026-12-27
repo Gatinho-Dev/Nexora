@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { Check, MonitorSmartphone, ShieldCheck, X } from "lucide-react";
+import { Link, useLocation } from "react-router";
+import { Check, Loader2, MonitorSmartphone, ShieldCheck, X } from "lucide-react";
 import { apiUrl } from "@/lib/endpoints";
 import { Seo } from "@/lib/seo";
+import { useAuth } from "@/hooks/useAuth";
+import { loginPathWithRedirect } from "@/lib/safeRedirect";
 
 /**
  * Página de autorização do Nexora CLI (device flow).
@@ -16,6 +19,8 @@ type Step = "input" | "confirm" | "done" | "denied" | "error";
 const USER_CODE_RE = /^[A-Z0-9-]{6,16}$/;
 
 export default function CliLoginPage() {
+  const location = useLocation();
+  const { user, isLoading: authLoading } = useAuth();
   // Estado inicial derivado da URL (código pré-preenchido via QR/link).
   const [code, setCode] = useState(() => {
     if (typeof window === "undefined") return "";
@@ -65,6 +70,38 @@ export default function CliLoginPage() {
       body: JSON.stringify({ userCode: normalized }),
     }).catch(() => {});
     setStep("denied");
+  }
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-chat text-white">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    const from = `${location.pathname}${location.search}`;
+    return (
+      <>
+        <Seo noindex canonicalPath="/cli/login" />
+        <div className="flex min-h-dvh items-center justify-center bg-chat p-4 text-white">
+          <div className="w-full max-w-md rounded-3xl border border-white/[0.08] bg-panel/80 p-8 text-center shadow-2xl">
+            <h1 className="text-lg font-bold">Entre para autorizar o CLI</h1>
+            <p className="mt-2 text-sm text-muted2">
+              A autorização do Nexora CLI usa a sessão da sua conta. Entre e
+              volte para confirmar o código.
+            </p>
+            <Link
+              to={loginPathWithRedirect(from)}
+              className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-[#5865F2] px-4 font-semibold hover:bg-[#4752C4]"
+            >
+              Entrar
+            </Link>
+          </div>
+        </div>
+      </>
+    );
   }
 
   return (

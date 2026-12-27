@@ -2,8 +2,10 @@ import { useActivitySummaries } from "@/hooks/useActivitySummaries";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useMemo, useState } from "react";
 import {
+  Bell,
   Bookmark,
   ChevronDown,
+  FolderHeart,
   Library,
   Compass,
   Disc3,
@@ -99,7 +101,13 @@ export function DMSidebar({
   const friendsActive =
     location.pathname === "/channels/@me" ||
     location.pathname === "/channels/@me/friends";
-  const libraryActive = ["/channels/@me/saved", "/channels/@me/search"].includes(location.pathname);
+  const libraryActive = [
+    "/channels/@me/saved",
+    "/channels/@me/search",
+    "/channels/@me/favorites",
+    "/channels/@me/threads",
+    "/channels/@me/scheduled",
+  ].includes(location.pathname);
   const requestsActive = location.pathname === "/channels/@me/requests";
 
   return (
@@ -196,6 +204,9 @@ export function DMSidebar({
           <DropdownMenuContent align="start" className="w-56">
             <DropdownMenuItem onSelect={() => navigate("/channels/@me/saved")}><Bookmark aria-hidden />Mensagens salvas</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate("/channels/@me/search")}><Search aria-hidden />Busca global</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate("/channels/@me/favorites")}><FolderHeart aria-hidden />Favoritos</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate("/channels/@me/threads")}><Bell aria-hidden />Threads seguidas</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate("/channels/@me/scheduled")}>Mensagens agendadas</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </nav>

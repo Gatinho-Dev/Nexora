@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { trpc } from "@/providers/trpc";
 import { useAuth } from "@/hooks/useAuth";
@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Users } from "lucide-react";
 import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Seo } from "@/lib/seo";
+import { loginPathWithRedirect } from "@/lib/safeRedirect";
 
 /**
  * Entrada por link de convite de grupo (itens 19-20).
@@ -33,7 +34,15 @@ export function GroupInvitePage() {
     onError: e => toast.error(e.message),
   });
 
-  if (authLoading) {
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate(loginPathWithRedirect(`/invite/group/${code}`), {
+        replace: true,
+      });
+    }
+  }, [authLoading, user, navigate, code]);
+
+  if (authLoading || !user) {
     return (
       <div className="flex h-[100dvh] items-center justify-center bg-chat">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -41,15 +50,10 @@ export function GroupInvitePage() {
     );
   }
 
-  if (!user) {
-    navigate("/login", { replace: true });
-    return null;
-  }
-
   return (
-    <main className="flex h-[100dvh] items-center justify-center bg-chat p-4 text-white">
+    <main className="flex h-[100dvh] items-center justify-center bg-chat p-4 text-foreground">
       <Seo noindex canonicalPath="/invite/group" />
-      <Card className="w-full max-w-sm border-black/20 bg-sidebar text-center text-white shadow-[0_24px_64px_rgba(0,0,0,0.34)]">
+      <Card className="w-full max-w-sm border-border bg-sidebar text-center text-foreground shadow-[0_24px_64px_rgba(0,0,0,0.34)]">
         <CardHeader>
           <div className="mx-auto mb-3">
             <GroupAvatar

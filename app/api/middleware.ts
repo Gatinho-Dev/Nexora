@@ -6,6 +6,19 @@ import { isPlatformAdmin, isPlatformOwner } from "./utils/platformAuth";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
+  errorFormatter({ shape, error }) {
+    const raw = shape.message ?? error.message ?? "";
+    const leaksSql =
+      /failed query:/i.test(raw) ||
+      /sqlstate/i.test(raw) ||
+      /\berrno\b/i.test(raw);
+    return {
+      ...shape,
+      message: leaksSql
+        ? "Não foi possível concluir esta ação. Tente novamente."
+        : shape.message,
+    };
+  },
 });
 
 export const createRouter = t.router;

@@ -132,6 +132,7 @@ export function CliInstallSection({
       className="nexora-cli-section nexora-cli-install-section"
       id="instalacao"
     >
+      <div className="nexora-cli-shell">
       <div className="nexora-cli-section-heading">
         <h2>Como instalar?</h2>
         <p>
@@ -236,6 +237,7 @@ export function CliInstallSection({
           </div>
         </div>
       )}
+      </div>
     </section>
   );
 }

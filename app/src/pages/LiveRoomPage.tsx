@@ -126,15 +126,19 @@ export default function LiveRoomPage() {
   }, [room.chat.length]);
 
   // ── Fim de share pelo navegador (barra do Chrome etc.) ──────
-  // Ajuste durante o render (padrão React p/ reagir a mudança externa).
+  // Estado local ajustado no render; o envio ao gateway fica no effect.
   const [seenScreenEnd, setSeenScreenEnd] = useState(0);
   if (room.screenEndedSignal !== seenScreenEnd) {
     setSeenScreenEnd(room.screenEndedSignal);
     if (room.screenEndedSignal > 0) {
       setScreen(false);
-      room.setMediaState({ screen: false });
     }
   }
+  useEffect(() => {
+    if (seenScreenEnd > 0) {
+      room.setMediaState({ screen: false });
+    }
+  }, [room, seenScreenEnd]);
 
   // ── Ações de mídia (controlam tracks reais via liveRtc) ────
   async function toggleMute() {

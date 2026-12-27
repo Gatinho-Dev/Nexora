@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { CheckCircle2, Loader2, MailCheck, XCircle } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { AccountScreen } from "@/components/auth/AccountScreen";
 import { Seo } from "@/lib/seo";
+import { loginPathWithRedirect, postLoginPath } from "@/lib/safeRedirect";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]+$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -38,6 +39,8 @@ function usernameValidationError(value: string): string | null {
 
 export default function Register() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const destination = postLoginPath(location.search);
   const utils = trpc.useUtils();
   const { data: user } = trpc.auth.me.useQuery(undefined, {
     staleTime: 300_000,
@@ -55,9 +58,9 @@ export default function Register() {
 
   useEffect(() => {
     if (user && !verificationPending) {
-      navigate("/channels/@me", { replace: true });
+      navigate(destination, { replace: true });
     }
-  }, [user, navigate, verificationPending]);
+  }, [user, navigate, verificationPending, destination]);
 
   // Debounce de 400ms antes de consultar a disponibilidade do username.
   useEffect(() => {
@@ -88,7 +91,7 @@ export default function Register() {
         return;
       }
       await utils.auth.me.invalidate();
-      navigate("/channels/@me", { replace: true });
+      navigate(destination, { replace: true });
     },
     onError: error => {
       setServerError(
@@ -356,7 +359,9 @@ export default function Register() {
         <p className="mt-6 text-sm text-muted2">
           Já tem uma conta?{" "}
           <Link
-            to="/login"
+            to={loginPathWithRedirect(
+              new URLSearchParams(location.search).get("redirect") ?? ""
+            )}
             className="font-medium text-[#00A8FC] transition-colors hover:text-[#4dbaff] hover:underline"
           >
             Entrar
