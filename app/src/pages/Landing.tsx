@@ -177,6 +177,14 @@ export default function Landing() {
         Pular para o conteúdo
       </a>
       <header className="nx-header">
+        {menuOpen ? (
+          <button
+            type="button"
+            className="nx-menu-scrim"
+            aria-label="Fechar menu"
+            onClick={() => setMenuOpen(false)}
+          />
+        ) : null}
         <div className="nx-wrap nx-nav">
           <Brand />
           <nav

@@ -257,7 +257,13 @@ app
       const u = new URL(request.url);
       if (u.hostname !== "app")
         return new Response("Not found", { status: 404 });
-      const path = resolve(root, `.${decodeURIComponent(u.pathname)}`);
+      let pathname: string;
+      try {
+        pathname = decodeURIComponent(u.pathname);
+      } catch {
+        return new Response("Bad request", { status: 400 });
+      }
+      const path = resolve(root, `.${pathname}`);
       if (path !== root && !path.startsWith(root + sep))
         return new Response("Forbidden", { status: 403 });
       const file = extname(path) ? path : join(root, "index.html");
@@ -280,7 +286,9 @@ app
           responseHeaders: {
             ...details.responseHeaders,
             "Content-Security-Policy": [
-              "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'",
+              dev
+              ? "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ws://127.0.0.1:5174; object-src 'none'; base-uri 'none'; frame-src 'none'"
+              : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'",
             ],
           },
         });

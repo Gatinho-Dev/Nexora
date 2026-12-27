@@ -193,18 +193,18 @@ function SettingsShell({
       {/* Sidebar — escopo de rolagem próprio, com barra oculta. */}
       <aside
         className={cn(
-          "min-h-0 w-full overflow-y-auto border-border bg-sidebar p-4 text-foreground md:h-full md:w-64 md:shrink-0 md:border-r",
+          "min-h-0 w-full overflow-y-auto border-white/10 bg-[#2B2D31] p-4 text-white md:h-full md:w-64 md:shrink-0 md:border-r",
           isMobile && entered && "hidden",
           tab === "profile" && "md:hidden"
         )}
       >
         <div className="mb-5 flex items-center justify-between gap-3 px-2">
-          <h2 className="text-xl font-bold tracking-tight">Configurações</h2>
-          {isMobile && <button type="button" aria-label="Fechar configurações" onClick={() => onOpenChange(false)} className="grid size-11 place-items-center rounded-lg text-muted2 hover:bg-hov"><X size={18}/></button>}
+          <h2 className="text-xl font-bold tracking-tight text-white">Configurações</h2>
+          {isMobile && <button type="button" aria-label="Fechar configurações" onClick={() => onOpenChange(false)} className="grid size-11 place-items-center rounded-lg text-[#B5BAC1] hover:bg-white/10"><X size={18}/></button>}
         </div>
         {MENU_GROUPS.map(group => (
           <div key={group.title} className="mb-5 w-full">
-            <p className="block px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-muted2">
+            <p className="block px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#949BA4]">
               {group.title}
             </p>
             <nav className="grid gap-0.5">
@@ -216,16 +216,16 @@ function SettingsShell({
                   className={cn(
                     "flex w-auto items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-[12px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:w-full",
                     tab === item.id
-                      ? "bg-primary/15 text-foreground"
-                      : "text-muted2 hover:bg-hov hover:text-foreground",
+                      ? "bg-white/10 text-white"
+                      : "text-[#B5BAC1] hover:bg-white/5 hover:text-white",
                     // Lista vertical confortável no celular (página inicial).
                     isMobile &&
                       !entered &&
-                      "min-h-[48px] w-full justify-between rounded-lg px-4 text-sm hover:bg-hov"
+                      "min-h-[48px] w-full justify-between rounded-lg px-4 text-sm hover:bg-white/5"
                   )}
                 >
                   {item.icon ? (
-                    <span className="text-muted2">{item.icon}</span>
+                    <span className="text-[#B5BAC1]">{item.icon}</span>
                   ) : null}
                   <span>{item.label}</span>
                   {isMobile && !entered && (

@@ -606,9 +606,10 @@ pub fn run() {
                                         move || {
                                             if let Some(window) = handle_inner.get_webview_window("main") {
                                                 // Store token and navigate to app
+                                                let detail = serde_json::json!({ "token": token_inner });
                                                 let _ = window.eval(&format!(
-                                                    "window.dispatchEvent(new CustomEvent('nexora:auth:success', {{ detail: {{ token: '{}' }} }}))",
-                                                    token_inner
+                                                    "window.dispatchEvent(new CustomEvent('nexora:auth:success', {{ detail: {} }}))",
+                                                    detail
                                                 ));
                                             }
                                         }

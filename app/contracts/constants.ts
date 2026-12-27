@@ -87,6 +87,8 @@ export const RateLimits = {
   scheduledMessage: { limit: 10, windowMs: 60_000 },
   /** Reprodução de sons do Soundboard. */
   soundboardPlay: { limit: 30, windowMs: 60_000 },
+  /** Busca e tendências de GIFs (protege a chave do provedor). */
+  gifSearch: { limit: 40, windowMs: 60_000 },
 } as const;
 
 // ── Groups (conversas privadas em grupo) ─────────────────────

@@ -270,6 +270,68 @@ async function recoverMessageIdempotencyMigration() {
   }
 }
 
+const ORPHAN_SQL_MIGRATIONS = [
+  "0010_backfill_role_permissions.sql",
+  "0021_advanced_communication_suite.sql",
+  "0022_bots_feature.sql",
+  "0023_nexora_live.sql",
+  "0024_live_room_name.sql",
+] as const;
+
+const IGNORABLE_SQL_ERRNOS = new Set([
+  1050, // table exists
+  1060, // duplicate column
+  1061, // duplicate key
+  1062, // duplicate entry
+  1091, // can't drop; missing key
+]);
+
+function splitMigrationSql(sql: string): string[] {
+  const chunks = sql.includes("--> statement-breakpoint")
+    ? sql.split("--> statement-breakpoint")
+    : sql.split(/;\s*(?:\n|$)/);
+  return chunks
+    .map(chunk =>
+      chunk
+        .split("\n")
+        .filter(line => !line.trim().startsWith("--"))
+        .join("\n")
+        .trim()
+        .replace(/;+\s*$/, "")
+    )
+    .filter(Boolean);
+}
+
+/**
+ * Several SQL files exist on disk but were never registered in the Drizzle
+ * journal (0021 advanced suite, bots, Live, file-url backfill). Fresh
+ * databases therefore miss `user_preferences`, Live rooms and related tables.
+ * Apply those files idempotently after the journaled migrations.
+ */
+async function recoverOrphanSqlMigrations(migrationsFolder: string) {
+  if (!await tableExists("users")) return;
+  for (const file of ORPHAN_SQL_MIGRATIONS) {
+    const migrationPath = path.join(migrationsFolder, file);
+    if (!existsSync(migrationPath)) continue;
+    const statements = splitMigrationSql(await readFile(migrationPath, "utf8"));
+    for (const statement of statements) {
+      const idempotent = statement
+        .replace(/^CREATE TABLE `/i, "CREATE TABLE IF NOT EXISTS `")
+        .replace(
+          /^CREATE TABLE IF NOT EXISTS IF NOT EXISTS `/i,
+          "CREATE TABLE IF NOT EXISTS `"
+        );
+      try {
+        await pool.query(idempotent);
+      } catch (error) {
+        const errno = (error as { errno?: number }).errno;
+        if (errno && IGNORABLE_SQL_ERRNOS.has(errno)) continue;
+        throw error;
+      }
+    }
+  }
+}
+
 async function recoverServerDiscoveryMigration(migrationsFolder: string) {
   if (!await tableExists("__drizzle_migrations")) return;
   const migrationPath = path.join(migrationsFolder, DISCOVERY_MIGRATION);
@@ -355,6 +417,7 @@ try {
   // messages table (and the migration journal) do not exist yet.
   await recoverMessageIdempotencyMigration();
   await recoverServerDiscoveryMigration(migrationsFolder);
+  await recoverOrphanSqlMigrations(migrationsFolder);
   console.log("[database] Migrations are up to date.");
 } finally {
   await pool.end();

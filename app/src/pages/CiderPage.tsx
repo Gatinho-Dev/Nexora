@@ -13,7 +13,7 @@
  */
 
 import { Disc3, Loader2 } from "lucide-react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { CiderApp } from "@/cider/CiderApp";
 import { useAuth } from "@/hooks/useAuth";
@@ -54,7 +54,7 @@ export default function CiderPage() {
               Cider 2
             </h1>
           </div>
-          <p className="muted">
+          <p className="muted" style={{ fontSize: "0.95rem", lineHeight: 1.55 }}>
             Entre na sua conta da Nexora para ouvir. O que você estiver ouvindo aparece no perfil, na
             lista de amigos e no chat.
           </p>
@@ -69,6 +69,17 @@ export default function CiderPage() {
           >
             Entrar para ouvir
           </button>
+          <Link
+            to="/"
+            style={{
+              fontSize: "0.9rem",
+              color: "var(--cider-text)",
+              textDecoration: "underline",
+              textUnderlineOffset: 3,
+            }}
+          >
+            Voltar ao início
+          </Link>
         </div>
       </div>
     );

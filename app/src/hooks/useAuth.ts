@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { LOGIN_PATH } from "@/const";
 import { voiceManager } from "@/lib/rtc";
 import { realtime } from "@/lib/ws";
+import { loginPathWithRedirect } from "@/lib/safeRedirect";
 
 type UseAuthOptions = {
   redirectOnUnauthenticated?: boolean;
@@ -46,7 +47,12 @@ export function useAuth(options?: UseAuthOptions) {
     if (redirectOnUnauthenticated && !isLoading && !user) {
       const currentPath = window.location.pathname;
       if (currentPath !== redirectPath) {
-        navigate(redirectPath);
+        const from = `${window.location.pathname}${window.location.search}`;
+        navigate(
+          redirectPath === LOGIN_PATH
+            ? loginPathWithRedirect(from)
+            : redirectPath
+        );
       }
     }
   }, [redirectOnUnauthenticated, isLoading, user, navigate, redirectPath]);

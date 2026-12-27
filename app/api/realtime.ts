@@ -1207,11 +1207,19 @@ async function handleEvent(client: Client, event: WSClientEvent) {
           where: eq(schema.channels.id, event.channelId),
         });
         if (!channel) return;
-        const members = await serverMemberIds(channel.serverId);
-        sendToUsers(
-          members.filter(id => id !== client.userId),
-          payload
+        const senderPerms = await getEffectiveChannelPermissions(
+          client.userId,
+          channel
         );
+        if (!senderPerms?.has("VIEW_CHANNEL")) return;
+        const members = await serverMemberIds(channel.serverId);
+        const visible: number[] = [];
+        for (const memberId of members) {
+          if (memberId === client.userId) continue;
+          const perms = await getEffectiveChannelPermissions(memberId, channel);
+          if (perms?.has("VIEW_CHANNEL")) visible.push(memberId);
+        }
+        sendToUsers(visible, payload);
       } else if (event.conversationId) {
         const rows = await getDb()
           .select({ userId: schema.conversationMembers.userId })
@@ -1219,8 +1227,10 @@ async function handleEvent(client: Client, event: WSClientEvent) {
           .where(
             eq(schema.conversationMembers.conversationId, event.conversationId)
           );
+        const memberIds = rows.map(r => r.userId);
+        if (!memberIds.includes(client.userId)) return;
         sendToUsers(
-          rows.map(r => r.userId).filter(id => id !== client.userId),
+          memberIds.filter(id => id !== client.userId),
           payload
         );
       }

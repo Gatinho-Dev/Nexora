@@ -19,6 +19,7 @@ const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 let state: UpdateState = { status: "idle" };
 let publish: ((next: UpdateState) => void) | null = null;
 let timer: NodeJS.Timeout | null = null;
+let pendingDeb: { version: string; path: string } | null = null;
 
 function setState(next: UpdateState) {
   state = next;
@@ -52,7 +53,6 @@ export function initUpdater(send: (next: UpdateState) => void) {
   );
   autoUpdater.on("update-downloaded", (info) => {
     setState({ status: "ready", version: info.version });
-    autoUpdater.quitAndInstall(false, true);
   });
   autoUpdater.on("error", (error) => {
     console.error("Falha na atualização automática.", error);
@@ -75,7 +75,8 @@ async function checkDebUpdate() {
   }
   setState({ status: "downloading", version, percent: 0 });
   const debUrl = `https://github.com/Gatinho-Dev/Nexora/releases/latest/download/${debEntry[1]}`;
-  await installDebUpdate(version, debUrl, debEntry[2]);
+  const target = await downloadDebUpdate(version, debUrl, debEntry[2]);
+  pendingDeb = { version, path: target };
   setState({ status: "ready", version });
 }
 
@@ -115,8 +116,8 @@ export async function checkForUpdates() {
   return state;
 }
 
-// Baixa o .deb novo do release, confere o SHA512 do latest-linux.yml e abre o instalador do sistema.
-export async function installDebUpdate(version: string, debUrl: string, expectedSha512: string) {
+// Baixa o .deb novo do release e confere o SHA512 do latest-linux.yml.
+export async function downloadDebUpdate(version: string, debUrl: string, expectedSha512: string) {
   const target = join(tmpdir(), `nexora-desktop_${version}_amd64.deb`);
   const response = await fetch(debUrl, { signal: AbortSignal.timeout(10 * 60 * 1000) });
   if (!response.ok || !response.body) throw new Error("Download da atualização falhou.");
@@ -129,6 +130,10 @@ export async function installDebUpdate(version: string, debUrl: string, expected
     }
   }, file);
   if (hash.digest("base64") !== expectedSha512) throw new Error("Arquivo de atualização corrompido.");
+  return target;
+}
+
+async function applyDebUpdate(target: string) {
   // Instala direto pelo apt (sem abrir o gdebi); pkexec só pede a senha do sistema.
   await new Promise<void>((resolve, reject) => {
     const child = spawn("pkexec", ["apt-get", "install", "-y", "--reinstall", target], { stdio: "ignore" });
@@ -142,5 +147,13 @@ export async function installDebUpdate(version: string, debUrl: string, expected
 // Reinicia e instala somente depois de o download estar concluído e confirmado pelo usuário.
 export function installUpdate() {
   if (state.status !== "ready") throw new Error("Nenhuma atualização pronta para instalar.");
+  if (isDebInstall()) {
+    if (!pendingDeb) throw new Error("Nenhuma atualização pronta para instalar.");
+    void applyDebUpdate(pendingDeb.path).catch((error) => {
+      console.error("Falha ao instalar a atualização .deb.", error);
+      setState({ status: "error", message: "Não foi possível instalar a atualização agora." });
+    });
+    return;
+  }
   autoUpdater.quitAndInstall(false, true);
 }

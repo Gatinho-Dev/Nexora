@@ -465,6 +465,33 @@
   gap: 0.5rem;
 }
 
+.live-lobby__divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0 0.85rem;
+  color: var(--live-muted-fg);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.live-lobby__divider::before,
+.live-lobby__divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--live-border);
+}
+
+.live-action--secondary:disabled {
+  opacity: 1;
+  color: var(--live-muted-fg);
+  background: color-mix(in srgb, var(--live-muted) 70%, transparent);
+  border-color: var(--live-border);
+}
+
 .live-lobby__error {
   margin: 0;
   font-size: 0.8125rem;

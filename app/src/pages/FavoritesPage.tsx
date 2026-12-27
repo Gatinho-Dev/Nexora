@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useOutletContext } from "react-router";
 import {
   ArrowDown,
   ArrowUp,
@@ -15,6 +15,9 @@ import { trpc } from "@/providers/trpc";
 import { Avatar } from "@/components/Avatar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { DMSidebar } from "@/components/DMSidebar";
+import { SidebarPortal } from "@/components/SidebarPortal";
+import type { AppOutletContext } from "@/lib/appOutletContext";
 
 const labels = {
   server: { name: "Servidor", icon: Server },
@@ -25,6 +28,7 @@ const labels = {
 
 export function FavoritesPage() {
   const navigate = useNavigate();
+  const { onOpenProfile } = useOutletContext<AppOutletContext>();
   const utils = trpc.useUtils();
   const favorites = trpc.advanced.profile.favorites.useQuery();
   const [order, setOrder] = useState<number[]>([]);
@@ -78,6 +82,10 @@ export function FavoritesPage() {
   };
 
   return (
+    <div className="flex min-h-0 flex-1">
+      <SidebarPortal>
+        <DMSidebar onOpenProfile={onOpenProfile} />
+      </SidebarPortal>
     <main className="min-w-0 flex-1 overflow-y-auto bg-chat text-foreground">
       <header className="sticky top-0 z-10 border-b border-border bg-chat/90 px-4 py-4 backdrop-blur-xl sm:px-7">
         <div className="mx-auto flex max-w-5xl items-center gap-3">
@@ -174,5 +182,6 @@ export function FavoritesPage() {
         )}
       </section>
     </main>
+    </div>
   );
 }

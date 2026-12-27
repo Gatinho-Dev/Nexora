@@ -27,6 +27,7 @@ import {
   shouldModerate,
 } from "./services/mediaModeration";
 import { isPlatformAdmin } from "./utils/platformAuth";
+import { canAccessFile } from "./services/fileAccess";
 import { assertCanInteract } from "./services/accountSafety";
 import { SafetyService, isSafetyKilled } from "./services/safety/safetyService";
 import { ensureCatalog as ensureBadgeCatalog } from "./services/badgeService";
@@ -404,6 +405,11 @@ app.get("/api/files/:id", async c => {
     }
   }
 
+  const { user: viewer } = await authenticateRequest(c.req.raw.headers);
+  if (!(await canAccessFile(viewer, file))) {
+    return c.json({ error: "Arquivo não encontrado." }, 404);
+  }
+
   const safeName = file.filename.replace(/[^\w.\- ]/g, "_");
   return new Response(new Uint8Array(file.data), {
     headers: {
@@ -777,7 +783,36 @@ async function gifsFetch(
     .filter((g): g is GifItem => g !== null);
 }
 
+async function requireGifAccess(c: {
+  req: { raw: { headers: Headers } };
+  json: (body: unknown, status?: number) => Response;
+}) {
+  let user;
+  try {
+    ({ user } = await authenticateRequest(c.req.raw.headers));
+  } catch {
+    return { error: c.json({ error: "Não autenticado." }, 401) };
+  }
+  try {
+    rateLimit(
+      `gifs:${user.id}`,
+      RateLimits.gifSearch.limit,
+      RateLimits.gifSearch.windowMs
+    );
+  } catch {
+    return {
+      error: c.json(
+        { error: "Muitas buscas de GIF. Aguarde um momento." },
+        429
+      ),
+    };
+  }
+  return { user };
+}
+
 app.get("/api/gifs/trending", async c => {
+  const access = await requireGifAccess(c);
+  if ("error" in access) return access.error;
   if (!gifsApiKey) {
     return c.json(
       { error: "GIFs indisponíveis: configure KLIPY_API_KEY no servidor." },
@@ -795,6 +830,8 @@ app.get("/api/gifs/trending", async c => {
 });
 
 app.get("/api/gifs/search", async c => {
+  const access = await requireGifAccess(c);
+  if ("error" in access) return access.error;
   if (!gifsApiKey) {
     return c.json(
       { error: "GIFs indisponíveis: configure KLIPY_API_KEY no servidor." },

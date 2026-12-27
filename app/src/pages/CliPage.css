@@ -954,9 +954,16 @@
   line-height: 1.55;
 }
 
-.nexora-cli-feature-card.is-cobalt p,
+.nexora-cli-feature-card.is-cobalt p {
+  color: rgb(255 255 255 / 0.78);
+}
+
 .nexora-cli-feature-card.is-ink p {
-  color: rgb(255 255 255 / 0.7);
+  color: color-mix(in srgb, var(--cli-bg) 78%, var(--cli-ink));
+}
+
+.nexora-cli-feature-card.is-ink h3 {
+  color: var(--cli-bg);
 }
 
 .nexora-cli-download-menu {

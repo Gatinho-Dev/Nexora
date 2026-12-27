@@ -123,22 +123,15 @@ fn logout_command() -> Result<()> {
         let api_url = std::env::var("NEXORA_API_URL")
             .unwrap_or_else(|_| api::client::DEFAULT_API_URL.to_string());
         rt.block_on(async {
-            let api = Api::with_config_only(api_url).with_token(Some(token));
+            let api = Api::with_config_only(api_url).with_token(Some(token.clone()));
             // Revoga no servidor (melhor esforço) e limpa local.
-            let _ = api.device_logout(&api_token_of(&api)).await;
+            let _ = api.device_logout(&token).await;
         });
         let _ = &rt;
     }
     storage.wipe()?;
     println!("  Sessão encerrada. Até já!");
     Ok(())
-}
-
-/// Extrai o token para o logout (recarrega do storage).
-fn api_token_of(_api: &Api) -> String {
-    Storage::new()
-        .and_then(|s| s.load_token().ok_or_else(|| anyhow!("sem token")))
-        .unwrap_or_default()
 }
 
 /// Restaura o terminal em qualquer caso (pânico incluído).
